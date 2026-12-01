@@ -70,6 +70,11 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
 PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
     --only M3-01 --groups A --client replay \
     --cassette fixtures/cassettes/M3-01.jsonl --out runs/replay
+
+# 8) 真进程崩溃恢复（需要凭据）：每题分成 start / confirm / resume 三个阶段，
+#    中间那个阶段 os._exit(9) 真的死掉，resume 用新进程、只凭数据库继续
+PYTHONIOENCODING=utf-8 python scripts/run_recovery_real.py \
+    --groups A,D --only T-09,T-11 --repeat 3 --out runs/m2_real3c
 ```
 
 第 7 条是「可复现」的落地形态：录制文件里连「本次交换前服务端签发的 operation id」都记下来了，
