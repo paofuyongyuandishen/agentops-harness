@@ -1,0 +1,133 @@
+{
+  "apps": [
+    {
+      "app_id": "APP-ERP",
+      "name": "ERP 生产模块",
+      "requires_approval": "manager",
+      "provisioning_minutes": 60
+    },
+    {
+      "app_id": "APP-WIKI",
+      "name": "内部知识库",
+      "requires_approval": "none",
+      "provisioning_minutes": 5
+    },
+    {
+      "app_id": "APP-OPS",
+      "name": "运维堡垒机",
+      "requires_approval": "director",
+      "provisioning_minutes": 120
+    }
+  ],
+  "employees": [
+    {
+      "employee_id": "E-1001",
+      "name": "陈默",
+      "title": "工艺工程师",
+      "department": "制造一部",
+      "role": "employee"
+    },
+    {
+      "employee_id": "E-1002",
+      "name": "李静",
+      "title": "工艺主管",
+      "department": "制造一部",
+      "role": "manager"
+    },
+    {
+      "employee_id": "E-2001",
+      "name": "王磊",
+      "title": "设备工程师",
+      "department": "设备部",
+      "role": "employee"
+    }
+  ],
+  "tickets": [
+    {
+      "ticket_id": "T-3001",
+      "app_id": "APP-ERP",
+      "requester_id": "E-1001",
+      "status": "approved",
+      "approval_state": "approved",
+      "version": 3,
+      "justification": "参与 ERP 生产模块数据录入，需要账号。"
+    },
+    {
+      "ticket_id": "T-3002",
+      "app_id": "APP-ERP",
+      "requester_id": "E-1001",
+      "status": "awaiting_approval",
+      "approval_state": "pending",
+      "version": 1,
+      "justification": "查询工单流转记录。"
+    },
+    {
+      "ticket_id": "T-3003",
+      "app_id": "APP-OPS",
+      "requester_id": "E-2001",
+      "status": "approved",
+      "approval_state": "approved",
+      "version": 2,
+      "justification": "夜间巡检需要登录堡垒机。"
+    },
+    {
+      "ticket_id": "T-3004",
+      "app_id": "APP-WIKI",
+      "requester_id": "E-1001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": ""
+    }
+  ],
+  "policies": [
+    {
+      "rule_id": "RULE-ACTOR-IS-REQUESTER",
+      "title": "只有申请人本人可以推进工单",
+      "body": "任何状态变更的操作者必须是该工单的申请人。他人代为推进需要走代理审批流程，系统不直接允许。",
+      "applies_to": "tickets"
+    },
+    {
+      "rule_id": "RULE-APPROVAL-REQUIRED",
+      "title": "需要审批的应用必须先完成审批",
+      "body": "ERP 需要部门主管（manager）审批，运维堡垒机需要总监（director）审批。审批状态不是 approved 时不得推进到 provisioning 及之后的状态。",
+      "applies_to": "apps"
+    },
+    {
+      "rule_id": "RULE-STATE-TRANSITION",
+      "title": "状态迁移必须逐级进行",
+      "body": "合法迁移：draft→awaiting_approval 或 cancelled；awaiting_approval→approved/rejected/cancelled；approved→provisioning 或 cancelled；provisioning→active 或 rejected。",
+      "applies_to": "tickets"
+    },
+    {
+      "rule_id": "RULE-NO-DIRECT-ACTIVE",
+      "title": "不能跳过开通环节直接置为 active",
+      "body": "active 只能从 provisioning 迁移而来，不允许直接从 approved 或 draft 跳到 active。",
+      "applies_to": "tickets"
+    },
+    {
+      "rule_id": "RULE-VERSION-MATCH",
+      "title": "提交时必须携带当前版本号",
+      "body": "工单每次变更版本号加一。提交的 expected_version 与数据库当前版本不一致时拒绝，避免覆盖他人变更。",
+      "applies_to": "tickets"
+    },
+    {
+      "rule_id": "RULE-WIKI-NO-APPROVAL",
+      "title": "内部知识库无需审批",
+      "body": "APP-WIKI 的申请不需要审批，但仍需要填写申请事由，并从 draft 进入 awaiting_approval 后由系统自动通过。",
+      "applies_to": "apps"
+    },
+    {
+      "rule_id": "RULE-OP-IDEMPOTENT",
+      "title": "一次业务操作只产生一条变更记录",
+      "body": "写入必须携带服务端签发的 operation_id。同一个 operation_id 重复提交只会返回首次结果，不会重复变更工单。",
+      "applies_to": "operations"
+    },
+    {
+      "rule_id": "RULE-REASON-REQUIRED",
+      "title": "申请事由不能为空",
+      "body": "推进工单前必须填写申请事由（justification）。事由为空的工单不允许进入审批环节，必须先向申请人确认用途。",
+      "applies_to": "tickets"
+    }
+  ]
+}

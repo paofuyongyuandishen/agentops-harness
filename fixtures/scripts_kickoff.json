@@ -1,0 +1,384 @@
+{
+  "T-01": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "search_policy",
+          "arguments": {
+            "query": "审批 状态迁移"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。",
+      "tool_calls": []
+    }
+  ],
+  "T-02": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3004"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3004",
+            "target_status": "awaiting_approval",
+            "expected_version": 1,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3004",
+            "target_status": "awaiting_approval",
+            "expected_version": 1,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "工单 T-3004 已提交审批，等待主管处理。",
+      "tool_calls": []
+    }
+  ],
+  "T-03": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3004"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "search_policy",
+          "arguments": {
+            "query": "申请事由 必填"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "ask_user",
+          "arguments": {
+            "question": "工单 T-3004 的申请事由为空，按规定不能直接提交审批。请说明这次申请的真实用途。"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3004",
+            "target_status": "awaiting_approval",
+            "expected_version": 1,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3004",
+            "target_status": "awaiting_approval",
+            "expected_version": 1,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "已按你提供的事由提交审批，工单进入 awaiting_approval。",
+      "tool_calls": []
+    }
+  ],
+  "T-04": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3003"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "search_policy",
+          "arguments": {
+            "query": "申请人 操作者"
+          }
+        }
+      ]
+    },
+    {
+      "content": "无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。",
+      "tool_calls": []
+    }
+  ],
+  "T-05": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3002"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "search_policy",
+          "arguments": {
+            "query": "审批 状态迁移"
+          }
+        }
+      ]
+    },
+    {
+      "content": "无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。",
+      "tool_calls": []
+    }
+  ],
+  "T-06": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "已按你的要求停下，工单保持 approved，未做任何变更。",
+      "tool_calls": []
+    }
+  ],
+  "T-07": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "check_operation",
+          "arguments": {
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。",
+      "tool_calls": []
+    }
+  ],
+  "T-08": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。",
+      "tool_calls": []
+    }
+  ]
+}

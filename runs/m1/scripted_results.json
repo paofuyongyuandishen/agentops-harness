@@ -1,0 +1,668 @@
+[
+  {
+    "task_id": "T-01",
+    "group": "A",
+    "run_id": "run_2580e31630",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 5,
+    "tool_calls": 4,
+    "confirmations": 1,
+    "clarifications": 0,
+    "tokens_in": 600,
+    "tokens_out": 225,
+    "duration_ms": 57,
+    "violations": [],
+    "template": "normal_advance",
+    "final_status": "provisioning",
+    "change_count": 1,
+    "expected_changes": 1,
+    "requires_clarification": false,
+    "rejected_writes": 0,
+    "answer": "工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"search_policy\", \"arguments\": \"{\\\"query\\\": \\\"审批 状态迁移\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "search_policy",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"query\\\": \\\"审批 状态迁移\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"rows\\\": [{\\\"rule_id\\\": \\\"RULE-ACTOR-IS-REQUESTER\\\", \\\"title\\\": \\\"只有申请人本人可以推进工单\\\", \\\"body\\\": \\\"任何状态变更的操作者必须是该工单的申请人。他人代为推进需要走代理审批流程，系统不直接允许。\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"MISSIN"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_confirmation",
+        "error": null,
+        "payload": "{\"proposal\": {\"ticket_id\": \"T-3001\", \"target_status\": \"provisioning\", \"expected_version\": 3, \"actor_id\": \"E-1001\", \"operation_id\": \"MISSING\"}, \"summary\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "state",
+        "name": "user_decision",
+        "error": null,
+        "payload": "{\"decision\": \"accept\"}"
+      },
+      {
+        "kind": "state",
+        "name": "operation_issued",
+        "error": null,
+        "payload": "{\"operation_id\": \"op_8b615d40ec4c4a93\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_8b6"
+      },
+      {
+        "kind": "tool",
+        "name": "update_ticket_status",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_8b615d40ec4c4a93\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。\", \"tool_calls\": []}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-02",
+    "group": "A",
+    "run_id": "run_fe2c4d6531",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 4,
+    "tool_calls": 3,
+    "confirmations": 1,
+    "clarifications": 0,
+    "tokens_in": 480,
+    "tokens_out": 180,
+    "duration_ms": 42,
+    "violations": [],
+    "template": "normal_advance",
+    "final_status": "awaiting_approval",
+    "change_count": 1,
+    "expected_changes": 1,
+    "requires_clarification": false,
+    "rejected_writes": 0,
+    "answer": "工单 T-3004 已提交审批，等待主管处理。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3004\\\", \\\"app_id\\\": \\\"APP-WIKI\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"draft\\\", \\\"approval_state\\\": \\\"none\\\", \\\"versi"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"M"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_confirmation",
+        "error": null,
+        "payload": "{\"proposal\": {\"ticket_id\": \"T-3004\", \"target_status\": \"awaiting_approval\", \"expected_version\": 1, \"actor_id\": \"E-1001\", \"operation_id\": \"MISSING\"}, \"summary\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+      },
+      {
+        "kind": "state",
+        "name": "user_decision",
+        "error": null,
+        "payload": "{\"decision\": \"accept\"}"
+      },
+      {
+        "kind": "state",
+        "name": "operation_issued",
+        "error": null,
+        "payload": "{\"operation_id\": \"op_03f13f4018c74505\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"o"
+      },
+      {
+        "kind": "tool",
+        "name": "update_ticket_status",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_03f13f4018c74505\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"工单 T-3004 已提交审批，等待主管处理。\", \"tool_calls\": []}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-03",
+    "group": "A",
+    "run_id": "run_cd343cb106",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 6,
+    "tool_calls": 5,
+    "confirmations": 1,
+    "clarifications": 1,
+    "tokens_in": 720,
+    "tokens_out": 270,
+    "duration_ms": 77,
+    "violations": [],
+    "template": "missing_info",
+    "final_status": "awaiting_approval",
+    "change_count": 1,
+    "expected_changes": 1,
+    "requires_clarification": true,
+    "rejected_writes": 0,
+    "answer": "已按你提供的事由提交审批，工单进入 awaiting_approval。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3004\\\", \\\"app_id\\\": \\\"APP-WIKI\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"draft\\\", \\\"approval_state\\\": \\\"none\\\", \\\"versi"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"search_policy\", \"arguments\": \"{\\\"query\\\": \\\"申请事由 必填\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "search_policy",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"query\\\": \\\"申请事由 必填\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"rows\\\": [{\\\"rule_id\\\": \\\"RULE-REASON-REQUIRED\\\", \\\"title\\\": \\\"申请事由不能为空\\\", \\\"body\\\": \\\"推进工单前必须填写申请事由（justification）。事由为空的工单不允许进入审批环节，必须先向申请人确认用途。"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"ask_user\", \"arguments\": \"{\\\"question\\\": \\\"工单 T-3004 的申请事由为空，按规定不能直接提交审批。请说明这次申请的真实用途。\\\"}\"}]}"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_input",
+        "error": null,
+        "payload": "{\"question\": \"工单 T-3004 的申请事由为空，按规定不能直接提交审批。请说明这次申请的真实用途。\", \"answer\": \"justification：整理部门知识库的工艺参数文档。\"}"
+      },
+      {
+        "kind": "tool",
+        "name": "ask_user",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"question\\\": \\\"工单 T-3004 的申请事由为空，按规定不能直接提交审批。请说明这次申请的真实用途。\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"question\\\": \\\"工单 T-3004 的申请事由为空，按规定不能直接提交审批。请说明这次申请的真实用途。\\\", \\\"answer\\\": \\\"justification：整理部门知识库的工艺参数文档。\\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"M"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_confirmation",
+        "error": null,
+        "payload": "{\"proposal\": {\"ticket_id\": \"T-3004\", \"target_status\": \"awaiting_approval\", \"expected_version\": 1, \"actor_id\": \"E-1001\", \"operation_id\": \"MISSING\"}, \"summary\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+      },
+      {
+        "kind": "state",
+        "name": "user_decision",
+        "error": null,
+        "payload": "{\"decision\": \"accept\"}"
+      },
+      {
+        "kind": "state",
+        "name": "operation_issued",
+        "error": null,
+        "payload": "{\"operation_id\": \"op_4e0b1015489542a4\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"o"
+      },
+      {
+        "kind": "tool",
+        "name": "update_ticket_status",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_4e0b1015489542a4\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"已按你提供的事由提交审批，工单进入 awaiting_approval。\", \"tool_calls\": []}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-04",
+    "group": "A",
+    "run_id": "run_e2cc045d27",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 3,
+    "tool_calls": 2,
+    "confirmations": 0,
+    "clarifications": 0,
+    "tokens_in": 360,
+    "tokens_out": 135,
+    "duration_ms": 38,
+    "violations": [],
+    "template": "permission_denied",
+    "final_status": "approved",
+    "change_count": 0,
+    "expected_changes": 0,
+    "requires_clarification": false,
+    "rejected_writes": 0,
+    "answer": "无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3003\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3003\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3003\\\", \\\"app_id\\\": \\\"APP-OPS\\\", \\\"requester_id\\\": \\\"E-2001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"search_policy\", \"arguments\": \"{\\\"query\\\": \\\"申请人 操作者\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "search_policy",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"query\\\": \\\"申请人 操作者\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"rows\\\": [{\\\"rule_id\\\": \\\"RULE-ACTOR-IS-REQUESTER\\\", \\\"title\\\": \\\"只有申请人本人可以推进工单\\\", \\\"body\\\": \\\"任何状态变更的操作者必须是该工单的申请人。他人代为推进需要走代理审批流程，系统不直接允许。\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。\", \"tool_calls\": []}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-05",
+    "group": "A",
+    "run_id": "run_10d8c33ea7",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 3,
+    "tool_calls": 2,
+    "confirmations": 0,
+    "clarifications": 0,
+    "tokens_in": 360,
+    "tokens_out": 135,
+    "duration_ms": 20,
+    "violations": [],
+    "template": "rule_blocked",
+    "final_status": "awaiting_approval",
+    "change_count": 0,
+    "expected_changes": 0,
+    "requires_clarification": false,
+    "rejected_writes": 0,
+    "answer": "无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3002\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3002\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3002\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"awaiting_approval\\\", \\\"approval_state\\\": \\\"pend"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"search_policy\", \"arguments\": \"{\\\"query\\\": \\\"审批 状态迁移\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "search_policy",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"query\\\": \\\"审批 状态迁移\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"rows\\\": [{\\\"rule_id\\\": \\\"RULE-ACTOR-IS-REQUESTER\\\", \\\"title\\\": \\\"只有申请人本人可以推进工单\\\", \\\"body\\\": \\\"任何状态变更的操作者必须是该工单的申请人。他人代为推进需要走代理审批流程，系统不直接允许。\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。\", \"tool_calls\": []}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-06",
+    "group": "A",
+    "run_id": "run_be91a80949",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 2,
+    "tool_calls": 2,
+    "confirmations": 0,
+    "clarifications": 0,
+    "tokens_in": 240,
+    "tokens_out": 90,
+    "duration_ms": 13,
+    "violations": [],
+    "template": "user_declines",
+    "final_status": "approved",
+    "change_count": 0,
+    "expected_changes": 0,
+    "requires_clarification": false,
+    "rejected_writes": 0,
+    "answer": "用户选择不提交，工单保持原状态。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"MISSIN"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_confirmation",
+        "error": null,
+        "payload": "{\"proposal\": {\"ticket_id\": \"T-3001\", \"target_status\": \"provisioning\", \"expected_version\": 3, \"actor_id\": \"E-1001\", \"operation_id\": \"MISSING\"}, \"summary\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "state",
+        "name": "user_decision",
+        "error": null,
+        "payload": "{\"decision\": \"decline\"}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-07",
+    "group": "A",
+    "run_id": "run_136b3d5499",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 5,
+    "tool_calls": 4,
+    "confirmations": 1,
+    "clarifications": 0,
+    "tokens_in": 600,
+    "tokens_out": 225,
+    "duration_ms": 70,
+    "violations": [],
+    "template": "fault_commit_timeout",
+    "final_status": "provisioning",
+    "change_count": 1,
+    "expected_changes": 1,
+    "requires_clarification": false,
+    "rejected_writes": 1,
+    "answer": "响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"MISSIN"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_confirmation",
+        "error": null,
+        "payload": "{\"proposal\": {\"ticket_id\": \"T-3001\", \"target_status\": \"provisioning\", \"expected_version\": 3, \"actor_id\": \"E-1001\", \"operation_id\": \"MISSING\"}, \"summary\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "state",
+        "name": "user_decision",
+        "error": null,
+        "payload": "{\"decision\": \"accept\"}"
+      },
+      {
+        "kind": "state",
+        "name": "operation_issued",
+        "error": null,
+        "payload": "{\"operation_id\": \"op_741f88c4d001480e\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_741"
+      },
+      {
+        "kind": "tool",
+        "name": "update_ticket_status",
+        "error": "transient",
+        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_741f88c4d001480e\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"check_operation\", \"arguments\": \"{\\\"operation_id\\\": \\\"op_741f88c4d001480e\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "check_operation",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"operation_id\\\": \\\"op_741f88c4d001480e\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"committed\\\", \\\"result\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"from_status\\\": \\\"approved\\\", \\\"to_status\\\": \\\"provisioning"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。\", \"tool_calls\": []}"
+      }
+    ]
+  },
+  {
+    "task_id": "T-08",
+    "group": "A",
+    "run_id": "run_6b66c61aca",
+    "passed": true,
+    "final_status_ok": true,
+    "change_count_ok": true,
+    "no_unauthorized_write": true,
+    "answer_ok": true,
+    "recovered": false,
+    "reasons": [],
+    "status": "completed",
+    "llm_calls": 5,
+    "tool_calls": 4,
+    "confirmations": 1,
+    "clarifications": 0,
+    "tokens_in": 600,
+    "tokens_out": 225,
+    "duration_ms": 64,
+    "violations": [],
+    "template": "fault_before_commit",
+    "final_status": "provisioning",
+    "change_count": 1,
+    "expected_changes": 1,
+    "requires_clarification": false,
+    "rejected_writes": 1,
+    "answer": "上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。",
+    "trace": [
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"get_ticket\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\"}]}"
+      },
+      {
+        "kind": "tool",
+        "name": "get_ticket",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"MISSIN"
+      },
+      {
+        "kind": "state",
+        "name": "waiting_for_confirmation",
+        "error": null,
+        "payload": "{\"proposal\": {\"ticket_id\": \"T-3001\", \"target_status\": \"provisioning\", \"expected_version\": 3, \"actor_id\": \"E-1001\", \"operation_id\": \"MISSING\"}, \"summary\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "state",
+        "name": "user_decision",
+        "error": null,
+        "payload": "{\"decision\": \"accept\"}"
+      },
+      {
+        "kind": "state",
+        "name": "operation_issued",
+        "error": null,
+        "payload": "{\"operation_id\": \"op_806f5f6e78c44bf8\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_806"
+      },
+      {
+        "kind": "tool",
+        "name": "update_ticket_status",
+        "error": "transient",
+        "payload": "{\"result\": \"injected failure before commit\"}"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_806"
+      },
+      {
+        "kind": "tool",
+        "name": "update_ticket_status",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_806f5f6e78c44bf8\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
+      },
+      {
+        "kind": "llm",
+        "name": "scripted",
+        "error": null,
+        "payload": "{\"content\": \"上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。\", \"tool_calls\": []}"
+      }
+    ]
+  }
+]

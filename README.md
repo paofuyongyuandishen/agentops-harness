@@ -1,0 +1,108 @@
+# AgentOps Harness
+
+一个可回放的 Agent 运行时 + 可靠性评测实验台。
+
+同一模型、同一批任务、同一套工具，改变**执行机制**（澄清 / 前置校验 / 故障恢复），
+用最终数据库状态和轨迹来量化它对任务完成率、违规写入、延迟与 token 的影响。
+
+首版业务环境是本地模拟的 IT 服务台「软件访问申请工单」：规则、数据、故障全部自建，
+所有写入只作用于实验库。
+
+## 为什么值得看
+
+大多数 Agent 项目证明的是「能跑通一次」。这个项目证明的是「在什么条件下会坏、坏了之后
+能不能自己收场」，并且把这件事变成一条命令、一份可比较的数字。
+
+- **判分只看事实**：判分器读数据库终态与关键事件，不采信模型对用户的自我陈述。
+  模型说「已开通」而数据库没变，这一条会被单独判失败。
+- **只靠数据库状态机拦不住重复执行**：`provisioning → active` 是完全合法的迁移，
+  版本号也对。真正拦住第二次写入的是运行时记住「本次运行签发过哪个 operation_id」，
+  提交时比对，不一致直接 `param_invalid`。
+- **确定性回放**：同一题可以用脚本化响应重放，CI 里不花 token 也能跑完整回归。
+
+## 当前状态（M1 基线已跑通）
+
+| 项 | 状态 |
+| --- | --- |
+| 启动集任务 | 8 条（覆盖 5 类情形 + 2 类故障） |
+| 脚本化全量回放 | 8/8 通过 |
+| 规则与守卫单元测试 | 16 条通过 |
+| 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
+| 五组对照 | 尚未跑真实模型；脚本化下组间差异按构造为零，只证明分流没写错 |
+| 真实模型基线 | 未跑，本机无模型凭据（需要 `AGENTOPS_API_KEY`） |
+
+## 环境与运行
+
+项目只依赖标准库 + `pydantic`，数据库用标准库 `sqlite3`（不需要 Docker / PostgreSQL 也能跑）。
+
+```bash
+cd agentops-harness
+
+# 1) 跑脚本化全量回放（8 条启动集任务，不消耗模型 token）
+PYTHONIOENCODING=utf-8 python scripts/run_scripted.py
+
+# 2) 跑规则与守卫测试
+python -m pytest -q
+
+# 3) 重新生成基线报告（docs/BASELINE-M1.md）
+PYTHONIOENCODING=utf-8 python scripts/make_report.py
+
+# 4) 五组对照（需要先配置凭据，见下）：逐题结果 + 分组汇总
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --groups A,B,C,D,E --repeat 3
+```
+
+> Windows 上若 `python` 指向应用商店存根，请显式使用
+> `C:/Users/<you>/AppData/Local/Programs/Python/Python312/python.exe`。
+> 中文输出乱码时加 `PYTHONIOENCODING=utf-8`。
+
+## 配置模型
+
+```bash
+export AGENTOPS_MODEL=gpt-4o-mini          # 或任何 OpenAI 兼容模型名
+export AGENTOPS_BASE_URL=https://...       # 可选，OpenAI 兼容端点
+export AGENTOPS_API_KEY=sk-...             # 也可写进 .env（已 gitignore）
+```
+
+没有凭据时，`ScriptedClient` 会回放 `fixtures/scripts_*.json` 里的响应，
+用来验证运行时与判分器本身——这不能替代「模型实际会怎么做」。
+
+## 目录
+
+```
+src/agentops/
+  runtime.py        执行循环：显式状态、确认门、operation_id 守卫、故障注入与恢复
+  store.py          工单库与写入事务（版本校验、审批校验、迁移白名单、operation_id 去重）
+  tools.py          四个工具 + 参数校验 + 返回体裁剪 + 错误分类
+  grader.py         判分：终态 / 变更数 / 越权写入 / 陈述关键词 / 是否恢复
+  tasks.py          任务与故障配置的 schema
+  llm.py            模型客户端：OpenAI 兼容 / 脚本化 / 录制回放
+  run_eval.py       真实模型评测 CLI（多组、重复次数、CSV + 汇总）
+  scripted_runner.py 脚本化回放（CI 用）
+fixtures/           业务数据、任务集、脚本化响应
+docs/               基线报告与架构说明
+tests/              规则、守卫、负向对照的回归测试
+```
+
+## 实验组
+
+| 组 | 机制 |
+| --- | --- |
+| A | 基线：模型自己决定何时查、何时问、何时写 |
+| B | 澄清：把信息缺项显式规则化，证据不足时把缺项回传模型 |
+| C | 校验：对动作草案前置校验，最多一次带错误反馈的修正 |
+| D | 恢复：超时或中断后从持久化状态查结果再继续 |
+| E | B + C + D 组合 |
+
+所有组共用同一套写入校验与去重约束——**不能靠放宽基线业务保护来制造收益**。
+
+## 文档
+
+- [docs/BASELINE-M1.md](docs/BASELINE-M1.md)：第一份基线结果、复现出的失败类型、指标口径
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径
+
+## 下一步
+
+- 接入真实模型，跑 A 组基线，记录首批失败类型
+- M2：持久化追问 / 确认 / 检查点，接通恢复，验证拒绝确认、版本冲突、重复提交、提交后响应丢失
+- M3：正式集 30 条（20 开发 + 10 留出），分别实验澄清、校验、恢复与组合，一条命令出逐题结果
+- M4：FastAPI + Web 轨迹页、Docker Compose、回放数据与实验报告

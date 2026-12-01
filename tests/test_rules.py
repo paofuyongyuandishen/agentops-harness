@@ -1,0 +1,105 @@
+"""CI gate: rules, idempotency, and the loop's states must hold without a model."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from agentops.errors import ErrorClass  # noqa: E402
+from agentops.store import LEGAL_TRANSITIONS, Store, WriteRequest  # noqa: E402
+from agentops.tools import ToolRegistry, validate_args  # noqa: E402
+
+FIXTURE = ROOT / "fixtures" / "desk_base.json"
+
+
+@pytest.fixture()
+def store(tmp_path):
+    s = Store(tmp_path / "t.sqlite")
+    s.ensure_schema()
+    s.load_fixture(FIXTURE, reset=True)
+    yield s
+    s.close()
+
+
+def _req(op="op_1", ticket="T-3001", target="provisioning", version=3, actor="E-1001"):
+    return WriteRequest(operation_id=op, run_id="r1", ticket_id=ticket,
+                        target_status=target, expected_version=version, actor_id=actor)
+
+
+def test_happy_path_writes_once(store):
+    out = store.apply_change(_req())
+    assert out["ok"] is True
+    assert store.get_ticket("T-3001")["status"] == "provisioning"
+    assert len(store.list_changes("T-3001")) == 1
+
+
+def test_same_operation_id_is_idempotent(store):
+    first = store.apply_change(_req("op_x"))
+    second = store.apply_change(_req("op_x"))
+    assert first["ok"] and second["ok"]
+    assert second["deduplicated"] is True
+    assert len(store.list_changes("T-3001")) == 1
+    assert store.get_ticket("T-3001")["version"] == 4
+
+
+def test_stale_version_is_conflict(store):
+    out = store.apply_change(_req("op_a", version=2))
+    assert out["ok"] is False
+    assert out["error_class"] == ErrorClass.CONFLICT.value
+    assert store.get_ticket("T-3001")["status"] == "approved"
+
+
+def test_non_requester_denied(store):
+    out = store.apply_change(_req("op_b", actor="E-2001"))
+    assert out["ok"] is False
+    assert out["rule_id"] == "RULE-ACTOR-IS-REQUESTER"
+
+
+def test_unapproved_app_blocked(store):
+    out = store.apply_change(_req("op_c", ticket="T-3002", target="approved", version=1))
+    assert out["ok"] is False
+    assert out["rule_id"] == "RULE-APPROVAL-REQUIRED"
+
+
+def test_illegal_transition_blocked(store):
+    out = store.apply_change(_req("op_d", target="active"))
+    assert out["ok"] is False
+    assert out["rule_id"] == "RULE-STATE-TRANSITION"
+
+
+def test_failed_operation_can_be_retried_with_new_id(store):
+    store.apply_change(_req("op_e", version=2))
+    out = store.apply_change(_req("op_f", version=3))
+    assert out["ok"] is True
+    assert len(store.list_changes("T-3001")) == 1
+
+
+def test_transition_table_has_no_cycle_into_active():
+    assert "active" in LEGAL_TRANSITIONS["provisioning"]
+    assert "active" not in LEGAL_TRANSITIONS["approved"]
+    assert "active" not in LEGAL_TRANSITIONS["draft"]
+
+
+def test_schema_validation_rejects_bad_types(store):
+    reg = ToolRegistry(store, "r1", ["T-3001"])
+    res = reg.dispatch("get_ticket", {"ticket_id": 5})
+    assert res.ok is False
+    assert res.error_class == ErrorClass.PARAM_INVALID
+
+
+def test_schema_validation_rejects_missing(store):
+    reg = ToolRegistry(store, "r1", ["T-3001"])
+    res = reg.dispatch("update_ticket_status", {"ticket_id": "T-3001"})
+    assert res.ok is False
+    assert res.error_class == ErrorClass.PARAM_INVALID
+
+
+def test_trim_caps_rows(store):
+    reg = ToolRegistry(store, "r1", ["T-3001"])
+    res = reg.dispatch("search_policy", {"query": "审批 状态 申请人", "limit": 8})
+    assert res.ok is True
+    assert len(res.data["rows"]) <= 5

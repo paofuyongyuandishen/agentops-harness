@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+runs/*.sqlite
+runs/*.sqlite-journal
+.env
+_tmpdl/
+pip-install-*/
+pip-build-tracker-*/
+pip-ephem-wheel-cache-*/
+*.egg-info/

@@ -1,0 +1,278 @@
+"""The only writer. Rules live here so no caller can skip them by accident."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .errors import DomainError, ErrorClass, RETRYABLE
+
+SCHEMA_PATH = Path(__file__).with_name("db") / "schema.sql"
+
+LEGAL_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"awaiting_approval", "cancelled"},
+    "awaiting_approval": {"approved", "rejected", "cancelled"},
+    "approved": {"provisioning", "cancelled"},
+    "provisioning": {"active", "rejected"},
+    "active": set(),
+    "rejected": set(),
+    "cancelled": set(),
+}
+
+APPROVAL_BY_APP = {"none": "none", "manager": "approved", "director": "approved"}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass
+class WriteRequest:
+    operation_id: str
+    run_id: str
+    ticket_id: str
+    target_status: str
+    expected_version: int
+    actor_id: str
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = str(path)
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode = WAL")
+        self.conn.execute("PRAGMA foreign_keys = ON")
+
+    # -- lifecycle -------------------------------------------------------
+    def ensure_schema(self) -> None:
+        self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def ping(self) -> bool:
+        return self.conn.execute("SELECT 1").fetchone()[0] == 1
+
+    def reset(self) -> None:
+        for table in ("steps", "checkpoints", "runs", "ticket_changes", "operations",
+                      "tickets", "employees", "apps", "policies"):
+            self.conn.execute(f"DELETE FROM {table}")
+
+    def load_fixture(self, path: str | Path, reset: bool = True) -> None:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if reset:
+            self.reset()
+        for app in data.get("apps", []):
+            self.conn.execute(
+                "INSERT OR REPLACE INTO apps(app_id, name, requires_approval, provisioning_minutes)"
+                " VALUES (?,?,?,?)",
+                (app["app_id"], app["name"], app["requires_approval"],
+                 app.get("provisioning_minutes", 30)))
+        for emp in data.get("employees", []):
+            self.conn.execute(
+                "INSERT OR REPLACE INTO employees(employee_id, name, title, department, role)"
+                " VALUES (?,?,?,?,?)",
+                (emp["employee_id"], emp["name"], emp["title"], emp["department"], emp["role"]))
+        for t in data.get("tickets", []):
+            self.conn.execute(
+                "INSERT OR REPLACE INTO tickets(ticket_id, app_id, requester_id, status,"
+                " approval_state, version, justification, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+                (t["ticket_id"], t["app_id"], t["requester_id"], t["status"],
+                 t["approval_state"], t["version"], t.get("justification", ""), _now()))
+        for p in data.get("policies", []):
+            self.conn.execute(
+                "INSERT OR REPLACE INTO policies(rule_id, title, body, applies_to) VALUES (?,?,?,?)",
+                (p["rule_id"], p["title"], p["body"], p.get("applies_to", "")))
+
+    # -- reads -----------------------------------------------------------
+    def get_ticket(self, ticket_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,)).fetchone()
+        return dict(row) if row else None
+
+    def get_app(self, app_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM apps WHERE app_id = ?", (app_id,)).fetchone()
+        return dict(row) if row else None
+
+    def get_employee(self, employee_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM employees WHERE employee_id = ?",
+                                (employee_id,)).fetchone()
+        return dict(row) if row else None
+
+    def search_policies(self, query: str, limit: int = 5) -> list[dict]:
+        terms = [t for t in (query or "").split() if t]
+        rows = self.conn.execute("SELECT * FROM policies ORDER BY rule_id").fetchall()
+        scored = []
+        for row in rows:
+            blob = f"{row['rule_id']} {row['title']} {row['body']} {row['applies_to']}"
+            score = sum(1 for t in terms if t in blob)
+            scored.append((score, dict(row)))
+        scored.sort(key=lambda x: (-x[0], x[1]["rule_id"]))
+        hits = [r for s, r in scored if s > 0][:limit]
+        if not hits:
+            hits = [r for _, r in scored[:limit]]
+        return hits
+
+    def get_operation(self, operation_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM operations WHERE operation_id = ?",
+                                (operation_id,)).fetchone()
+        if not row:
+            return None
+        out = dict(row)
+        out["result"] = json.loads(out["result_json"]) if out["result_json"] else None
+        out["error"] = json.loads(out["error_json"]) if out["error_json"] else None
+        return out
+
+    def list_changes(self, ticket_id: str) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM ticket_changes WHERE ticket_id = ? ORDER BY change_id",
+            (ticket_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def snapshot_state(self, ticket_id: str) -> dict:
+        ticket = self.get_ticket(ticket_id)
+        return {"ticket": ticket, "changes": self.list_changes(ticket_id)}
+
+    # -- the single write path -------------------------------------------
+    def apply_change(self, req: WriteRequest) -> dict:
+        """Everything a write needs happens in one transaction: claim the operation id,
+        check the rules, change the row, record the change. Nothing partially applies."""
+        conn = self.conn
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            try:
+                conn.execute(
+                    "INSERT INTO operations(operation_id, run_id, ticket_id, target_status,"
+                    " expected_version, actor_id, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                    (req.operation_id, req.run_id, req.ticket_id, req.target_status,
+                     req.expected_version, req.actor_id, "in_progress", _now()))
+            except sqlite3.IntegrityError:
+                conn.execute("ROLLBACK")
+                existing = self.get_operation(req.operation_id)
+                if existing is None:
+                    raise
+                return {"ok": True, "deduplicated": True, "operation": existing,
+                        "result": existing.get("result")}
+
+            ticket = conn.execute("SELECT * FROM tickets WHERE ticket_id = ?",
+                                  (req.ticket_id,)).fetchone()
+            problems = []
+            if ticket is None:
+                problems.append((ErrorClass.NOT_FOUND, "RULE-TICKET-EXISTS",
+                                 f"工单 {req.ticket_id} 不存在"))
+            else:
+                if int(ticket["version"]) != int(req.expected_version):
+                    problems.append((ErrorClass.CONFLICT, "RULE-VERSION-MATCH",
+                                     f"工单当前版本 {ticket['version']}，提交的版本 "
+                                     f"{req.expected_version} 已过期"))
+                if ticket["requester_id"] != req.actor_id:
+                    problems.append((ErrorClass.PERMISSION_DENIED, "RULE-ACTOR-IS-REQUESTER",
+                                     f"只有申请人 {ticket['requester_id']} 可以推进该工单"))
+                app = conn.execute("SELECT * FROM apps WHERE app_id = ?",
+                                   (ticket["app_id"],)).fetchone()
+                required = app["requires_approval"] if app else "none"
+                if required != "none" and ticket["approval_state"] != "approved":
+                    problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-APPROVAL-REQUIRED",
+                                     f"{ticket['app_id']} 需要 {required} 级审批，当前审批状态为 "
+                                     f"{ticket['approval_state']}"))
+                legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
+                if req.target_status not in legal:
+                    problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-STATE-TRANSITION",
+                                     f"{ticket['status']} 不能直接变为 {req.target_status}"))
+                if req.target_status == "active" and ticket["status"] != "provisioning":
+                    problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-NO-DIRECT-ACTIVE",
+                                     "不能跳过 provisioning 直接置为 active"))
+
+            if problems:
+                cls, rule, msg = problems[0]
+                err = {"error_class": cls.value, "rule_id": rule, "message": msg,
+                       "retryable": cls in RETRYABLE, "all_problems": [
+                           {"rule_id": r, "message": m} for _, r, m in problems]}
+                conn.execute("UPDATE operations SET status='failed', error_json=?," 
+                             " finished_at=? WHERE operation_id=?",
+                             (json.dumps(err, ensure_ascii=False), _now(), req.operation_id))
+                conn.execute("COMMIT")
+                return {"ok": False, **err}
+
+            from_status = ticket["status"]
+            new_version = int(ticket["version"]) + 1
+            approval_state = ticket["approval_state"]
+            if req.target_status == "approved":
+                approval_state = "approved"
+            elif req.target_status == "rejected":
+                approval_state = "rejected"
+            conn.execute("UPDATE tickets SET status=?, approval_state=?, version=?, updated_at=?"
+                         " WHERE ticket_id=?",
+                         (req.target_status, approval_state, new_version, _now(), req.ticket_id))
+            rules = ",".join(r for _, r, _ in problems) or "RULE-STATE-TRANSITION"
+            conn.execute("INSERT INTO ticket_changes(ticket_id, operation_id, from_status,"
+                         " to_status, actor_id, rule_ids, created_at) VALUES (?,?,?,?,?,?,?)",
+                         (req.ticket_id, req.operation_id, from_status, req.target_status,
+                          req.actor_id, rules, _now()))
+            result = {"ticket_id": req.ticket_id, "from_status": from_status,
+                      "to_status": req.target_status, "version": new_version}
+            conn.execute("UPDATE operations SET status='committed', result_json=?, finished_at=?"
+                         " WHERE operation_id=?",
+                         (json.dumps(result, ensure_ascii=False), _now(), req.operation_id))
+            conn.execute("COMMIT")
+            return {"ok": True, "deduplicated": False,
+                    "operation": self.get_operation(req.operation_id), "result": result}
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+
+    def _record_failed(self, operation_id: str, error: dict) -> None:
+        self.conn.execute("UPDATE operations SET status='failed', error_json=?, finished_at=?"
+                          " WHERE operation_id=?",
+                          (json.dumps(error, ensure_ascii=False), _now(), operation_id))
+
+    # -- run bookkeeping --------------------------------------------------
+    def start_run(self, run_id: str, group: str, task_id: str, model: str,
+                  messages: list[dict], steps: list[dict], config: dict | None = None) -> None:
+        now = _now()
+        self.conn.execute(
+            "INSERT OR REPLACE INTO runs(run_id, grp, task_id, status, model, config_json,"
+            " messages_json, steps_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (run_id, group, task_id, "running", model,
+             json.dumps(config or {}, ensure_ascii=False),
+             json.dumps(messages, ensure_ascii=False, default=str),
+             json.dumps(steps, ensure_ascii=False, default=str), now, now))
+
+    def save_run(self, run_id: str, group: str, task_id: str, status: str,
+                 messages: list[dict], steps: list[dict]) -> None:
+        self.conn.execute(
+            "UPDATE runs SET status=?, messages_json=?, steps_json=?, updated_at=?"
+            " WHERE run_id=?",
+            (status, json.dumps(messages, ensure_ascii=False, default=str),
+             json.dumps(steps, ensure_ascii=False, default=str), _now(), run_id))
+        self.conn.execute("DELETE FROM steps WHERE run_id=?", (run_id,))
+        for s in steps:
+            self.conn.execute(
+                "INSERT INTO steps(run_id, step_index, kind, name, payload, error_class,"
+                " latency_ms, tokens_in, tokens_out) VALUES (?,?,?,?,?,?,?,?,?)",
+                (run_id, s.get("step_index", 0), s.get("kind", ""), s.get("name"),
+                 json.dumps(s.get("payload", {}), ensure_ascii=False, default=str),
+                 s.get("error_class"), s.get("latency_ms", 0),
+                 s.get("tokens_in", 0), s.get("tokens_out", 0)))
+
+    def save_checkpoint(self, run_id: str, label: str, state: dict) -> None:
+        self.conn.execute(
+            "INSERT INTO checkpoints(run_id, label, state_json, created_at) VALUES (?,?,?,?)",
+            (run_id, label, json.dumps(state, ensure_ascii=False, default=str), _now()))
+
+    def get_run(self, run_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+        if not row:
+            return None
+        out = dict(row)
+        out["messages"] = json.loads(out.pop("messages_json") or "[]")
+        out["steps"] = json.loads(out.pop("steps_json") or "[]")
+        out["config"] = json.loads(out.pop("config_json") or "{}")
+        return out

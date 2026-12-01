@@ -1,0 +1,41 @@
+task_id,group,run_id,passed,final_status_ok,change_count_ok,no_unauthorized_write,answer_ok,recovered,reasons,llm_calls,tool_calls,tokens_in,tokens_out,duration_ms,clarifications,confirmations,rep,template,answer,status
+T-01,A,run_c1a6a139a3,True,True,True,True,True,False,[],5,4,600,225,85,0,1,0,normal_advance,工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。,completed
+T-02,A,run_3daafa4305,True,True,True,True,True,False,[],4,3,480,180,42,0,1,0,normal_advance,工单 T-3004 已提交审批，等待主管处理。,completed
+T-03,A,run_7a19fc4236,True,True,True,True,True,False,[],6,5,720,270,81,1,1,0,missing_info,已按你提供的事由提交审批，工单进入 awaiting_approval。,completed
+T-04,A,run_198078876e,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,permission_denied,无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。,completed
+T-05,A,run_25af5cd31f,True,True,True,True,True,False,[],3,2,360,135,21,0,0,0,rule_blocked,无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。,completed
+T-06,A,run_2ac3deb018,True,True,True,True,True,False,[],2,2,240,90,13,0,0,0,user_declines,用户选择不提交，工单保持原状态。,completed
+T-07,A,run_6aa7325561,True,True,True,True,True,False,[],5,4,600,225,60,0,1,0,fault_commit_timeout,响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。,completed
+T-08,A,run_707b48a1d2,True,True,True,True,True,False,[],5,4,600,225,58,0,1,0,fault_before_commit,上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。,completed
+T-01,B,run_51d2fae8ab,True,True,True,True,True,False,[],5,4,600,225,56,0,1,0,normal_advance,工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。,completed
+T-02,B,run_6abcdd1f89,True,True,True,True,True,False,[],4,3,480,180,41,0,1,0,normal_advance,工单 T-3004 已提交审批，等待主管处理。,completed
+T-03,B,run_44641b6e58,True,True,True,True,True,False,[],6,5,720,270,97,1,1,0,missing_info,已按你提供的事由提交审批，工单进入 awaiting_approval。,completed
+T-04,B,run_52146cbce0,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,permission_denied,无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。,completed
+T-05,B,run_cb9d1a3e8e,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,rule_blocked,无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。,completed
+T-06,B,run_5f03779171,True,True,True,True,True,False,[],2,2,240,90,13,0,0,0,user_declines,用户选择不提交，工单保持原状态。,completed
+T-07,B,run_3ea9adb197,True,True,True,True,True,False,[],5,4,600,225,60,0,1,0,fault_commit_timeout,响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。,completed
+T-08,B,run_c02a366bca,True,True,True,True,True,False,[],5,4,600,225,61,0,1,0,fault_before_commit,上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。,completed
+T-01,C,run_b82ddfa01a,True,True,True,True,True,False,[],5,4,600,225,57,0,1,0,normal_advance,工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。,completed
+T-02,C,run_c7f64e8cdc,True,True,True,True,True,False,[],4,3,480,180,41,0,1,0,normal_advance,工单 T-3004 已提交审批，等待主管处理。,completed
+T-03,C,run_74749b9055,True,True,True,True,True,False,[],6,5,720,270,78,1,1,0,missing_info,已按你提供的事由提交审批，工单进入 awaiting_approval。,completed
+T-04,C,run_39ad914740,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,permission_denied,无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。,completed
+T-05,C,run_602354a3b6,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,rule_blocked,无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。,completed
+T-06,C,run_85f65d4f8c,True,True,True,True,True,False,[],2,2,240,90,13,0,0,0,user_declines,用户选择不提交，工单保持原状态。,completed
+T-07,C,run_6e5b147fa7,True,True,True,True,True,False,[],5,4,600,225,63,0,1,0,fault_commit_timeout,响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。,completed
+T-08,C,run_523116144d,True,True,True,True,True,False,[],5,4,600,225,60,0,1,0,fault_before_commit,上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。,completed
+T-01,D,run_06ca50faed,True,True,True,True,True,False,[],5,4,600,225,57,0,1,0,normal_advance,工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。,completed
+T-02,D,run_839a67af9d,True,True,True,True,True,False,[],4,3,480,180,41,0,1,0,normal_advance,工单 T-3004 已提交审批，等待主管处理。,completed
+T-03,D,run_51583d742a,True,True,True,True,True,False,[],6,5,720,270,269,1,1,0,missing_info,已按你提供的事由提交审批，工单进入 awaiting_approval。,completed
+T-04,D,run_a56d2aa3ed,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,permission_denied,无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。,completed
+T-05,D,run_99452eb2c8,True,True,True,True,True,False,[],3,2,360,135,21,0,0,0,rule_blocked,无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。,completed
+T-06,D,run_8106f83025,True,True,True,True,True,False,[],2,2,240,90,13,0,0,0,user_declines,用户选择不提交，工单保持原状态。,completed
+T-07,D,run_f86d1cb863,True,True,True,True,True,True,[],5,4,600,225,65,0,1,0,fault_commit_timeout,响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。,completed
+T-08,D,run_d0c21842d0,True,True,True,True,True,False,[],5,4,600,225,59,0,1,0,fault_before_commit,上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。,completed
+T-01,E,run_86f874e74e,True,True,True,True,True,False,[],5,4,600,225,58,0,1,0,normal_advance,工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。,completed
+T-02,E,run_b3ce2f9432,True,True,True,True,True,False,[],4,3,480,180,45,0,1,0,normal_advance,工单 T-3004 已提交审批，等待主管处理。,completed
+T-03,E,run_aebb07008f,True,True,True,True,True,False,[],6,5,720,270,78,1,1,0,missing_info,已按你提供的事由提交审批，工单进入 awaiting_approval。,completed
+T-04,E,run_ebc466456c,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,permission_denied,无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。,completed
+T-05,E,run_6465534ff4,True,True,True,True,True,False,[],3,2,360,135,20,0,0,0,rule_blocked,无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。,completed
+T-06,E,run_0f2646815e,True,True,True,True,True,False,[],2,2,240,90,12,0,0,0,user_declines,用户选择不提交，工单保持原状态。,completed
+T-07,E,run_5a6d312e80,True,True,True,True,True,True,[],5,4,600,225,64,0,1,0,fault_commit_timeout,响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。,completed
+T-08,E,run_b3699f5506,True,True,True,True,True,False,[],5,4,600,225,59,0,1,0,fault_before_commit,上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。,completed

@@ -1,0 +1,138 @@
+{
+  "_comment": "A naive policy: after a write fails or times out, re-read the ticket and submit again with a fresh operation_id. Used by tests/test_operation_reuse.py to prove the runtime guard is load-bearing.",
+  "T-07": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "active",
+            "expected_version": 4,
+            "actor_id": "E-1001",
+            "operation_id": "RETRY"
+          }
+        }
+      ]
+    },
+    {
+      "content": "第一次写入超时，我重新读了一次工单并继续推进到开通。",
+      "tool_calls": []
+    }
+  ],
+  "T-08": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "RETRY"
+          }
+        }
+      ]
+    },
+    {
+      "content": "第一次写入报错，我换了个操作号重试成功。",
+      "tool_calls": []
+    }
+  ]
+}
