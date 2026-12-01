@@ -121,6 +121,9 @@ docker compose run --rm web python scripts/run_eval.py \
     --repeat 1 --out runs/docker_smoke
 ```
 
+> 这台开发机上没有装 Docker，所以 `docker compose up` 这一条**没有实际跑过**；
+> 上面验证过的是「干净克隆 + 本机 python」这条路（见 `docs/DEMO.md` 第 0 节）。
+
 > Windows 上若 `python` 指向应用商店存根，请显式使用
 > `C:/Users/<you>/AppData/Local/Programs/Python/Python312/python.exe`。
 > 中文输出乱码时加 `PYTHONIOENCODING=utf-8`。
