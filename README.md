@@ -93,8 +93,10 @@ PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 暂停期间进程会退出也无妨——状态已经落库，点提交时由新进程 `from_state` 重建并继续。
 
 左侧选两条 run 再点「并排对比」，会按同一道题把两组的终态、变更条数、判分、
-`check_operation` 次数、是否由运行时自动恢复、调用数与 token 排成一张表——
-演示时不必靠肉眼看两条轨迹。
+`check_operation` 次数、是否由运行时自动恢复、调用数与 token 排成一张表。
+表下面还有一张「两条轨迹的差别」：把两边的步骤名按最长公共子序列对齐，只列出
+「只有 a 做了」「只有 b 做了」的那几步（`tool:check_operation`、
+`state:recovered_after_timeout` 这种，错误类也进名字），所以「为什么便宜」不用靠肉眼看。
 
 页面展示的是判分依据，不是模型的自述：
 
