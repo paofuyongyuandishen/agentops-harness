@@ -130,7 +130,7 @@ class UserSim:
 class AgentRuntime:
     def __init__(self, store: Store, client: ModelClient, task: TaskSpec, *,
                  group: str = "A", budget: Budget | None = None, run_id: str | None = None,
-                 durable: bool = False):
+                 durable: bool = False, deterministic_ids: bool = False):
         self.store = store
         self.durable = durable
         self.pending: dict | None = None
@@ -138,7 +138,11 @@ class AgentRuntime:
         self.task = task
         self.group = group.upper()
         self.budget = budget or Budget()
-        self.run_id = run_id or f"run_{uuid.uuid4().hex[:10]}"
+        # Deterministic ids matter for the scripted set: its results file is committed as a
+        # baseline, and random ids turned every re-run into a 90-line diff that hid real changes.
+        self.deterministic_ids = deterministic_ids
+        self._id_seq = 0
+        self.run_id = run_id or self._new_id("run_")
         self.registry = ToolRegistry(store, self.run_id, [task.ticket_id])
         self.user = UserSim(task)
         self.status = "running"
@@ -159,6 +163,12 @@ class AgentRuntime:
         self.corrections_used = 0
         self.fault_calls: dict[str, int] = {}
         self.started = time.perf_counter()
+
+    def _new_id(self, prefix: str) -> str:
+        if not self.deterministic_ids:
+            return f"{prefix}{uuid.uuid4().hex[:12]}"
+        self._id_seq += 1
+        return f"{prefix}det{self._id_seq:04d}"
 
     # -- trace -----------------------------------------------------------
     def _add(self, kind: str, name: str | None, payload: dict, **kw) -> None:
@@ -285,7 +295,7 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
         self.confirmations += 1
-        self.issued_operation = f"op_{uuid.uuid4().hex[:16]}"
+        self.issued_operation = self._new_id("op_")
         self._add("state", "user_decision", {"decision": "accept"})
         self._add("state", "operation_issued",
                   {"operation_id": self.issued_operation, "proposal": args})
@@ -743,7 +753,7 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
         self.confirmations += 1
-        self.issued_operation = f"op_{uuid.uuid4().hex[:16]}"
+        self.issued_operation = self._new_id("op_")
         self._add("state", "operation_issued", {"operation_id": self.issued_operation,
                                                 "proposal": proposal})
         self._checkpoint("before_commit")

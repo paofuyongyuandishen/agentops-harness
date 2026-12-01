@@ -90,11 +90,15 @@ def run_scripted_set(tasks_path, scripts_path, group="A", db_path=None, out_dir=
         store.ensure_schema()
         store.load_fixture(fixture_dir / Path(task.fixture).name, reset=True)
         client = PendingAwareScriptedClient(script)
-        runtime = AgentRuntime(store, client, task, group=group, budget=Budget())
+        # Deterministic ids: this run's results file is committed as the M1 baseline. With
+        # random ids every execution rewrote 90 lines of JSON and buried real diffs.
+        runtime = AgentRuntime(store, client, task, group=group, budget=Budget(),
+                               deterministic_ids=True)
         attach_issued_hook(runtime, client)
         outcome = runtime.run()
         g = grade(store, task, outcome)
         row = {**g.as_row(), **outcome.metrics()}
+        row.pop("duration_ms", None)   # wall clock is not reproducible; nothing grades on it
         row["template"] = task.template
         state = store.snapshot_state(task.ticket_id)
         row["final_status"] = (state["ticket"] or {}).get("status")
