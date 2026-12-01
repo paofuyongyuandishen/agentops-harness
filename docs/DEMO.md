@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 42 passed
+python -m pytest -q                                      # 44 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 

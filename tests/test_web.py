@@ -1,8 +1,12 @@
 """The web layer is a thin shell over the same runtime; prove it with a scripted run."""
 from __future__ import annotations
 
+import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -116,3 +120,45 @@ def test_page_script_keeps_its_escapes():
     assert r"pick(\u0027" in PAGE, "inline script lost its \\u0027 escapes"
     # the compare button and its endpoint must both be wired into the page
     assert 'id="cmp"' in PAGE and "/api/compare" in PAGE
+
+def test_page_script_is_valid_javascript():
+    """A broken inline script is invisible to an API test: the page still returns 200.
+
+    Dropping the raw-string prefix once turned every escaped quote into a bare quote, and
+    nothing failed -- the browser just refused to run the page. So parse the script.
+    """
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed; the escape assertions above still guard the worst case")
+    js = PAGE[PAGE.index("<script>") + len("<script>"):PAGE.index("</script>")]
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "page.js"
+        f.write_text(js, encoding="utf-8")
+        p = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr[-800:]
+
+def test_compare_view_renders_both_runs():
+    """Run the page's own script against a stub DOM and check the comparison table.
+
+    Reading the page source and hoping is how the page stayed dead for a release; here the
+    script is actually executed, with fetch stubbed to return two runs of one task.
+    """
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    js = PAGE[PAGE.index("<script>") + len("<script>"):PAGE.index("</script>")]
+    harness = ROOT / "tests" / "page_compare_harness.js"
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "page.js"
+        page.write_text(js, encoding="utf-8")
+        p = subprocess.run([node, str(harness), str(page)],
+                           capture_output=True, text=True, encoding="utf-8")
+    assert p.returncode == 0, p.stderr[-1200:]
+    got = json.loads(p.stdout)
+    assert got["warnWithoutTwoRuns"]
+    assert got["compareCalls"] == ["/api/compare?a=run_b&b=run_a"]
+    assert got["hasTable"] is True
+    # the rows the demo talks about must be rendered, not just the numbers
+    for label in ("模型自己查 check_operation", "运行时自动恢复", "工单终态", "变更条数"):
+        assert label in got["rowLabels"], got
+    assert got["showsBothAnswers"] is True
