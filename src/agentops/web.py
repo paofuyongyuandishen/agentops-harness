@@ -221,6 +221,48 @@ def get_run(run_id: str) -> dict:
             "expected": task.expected.__dict__ if task else {}}
 
 
+@app.get("/api/compare")
+def compare(a: str, b: str) -> dict:
+    """Two runs side by side.
+
+    The demo has to switch between two traces of the same task and say what differed.
+    Reading that out of two full traces by eye is exactly the step that goes wrong, so
+    the comparison is computed here, from the same recorded state the grader reads.
+    """
+    out = []
+    for run_id in (a, b):
+        if not _db_path(run_id).exists():
+            raise HTTPException(404, f"没有 run {run_id}")
+        store = _open(run_id)
+        snap = store.load_state(run_id)
+        if snap is None:
+            store.close()
+            raise HTTPException(404, f"没有 run {run_id}")
+        task = _tasks().get(snap["task_id"])
+        ticket_id = task.ticket_id if task else ""
+        state = store.snapshot_state(ticket_id) if ticket_id else {"ticket": None, "changes": []}
+        graded = grade(store, task, _outcome_of(snap)).as_row() if task else {}
+        store.close()
+        st = snap.get("state") or {}
+        steps = snap.get("steps") or []
+        out.append({
+            "run_id": run_id, "task_id": snap["task_id"], "group": snap["group"],
+            "status": snap["status"], "passed": bool(graded.get("passed")),
+            "reasons": graded.get("reasons") or [],
+            "claim_verdict": graded.get("claim_verdict"),
+            "ticket_status": (state.get("ticket") or {}).get("status"),
+            "change_count": len(state.get("changes") or []),
+            "llm_calls": st.get("llm_calls", 0) or 0,
+            "tool_calls": st.get("tool_calls", 0) or 0,
+            "tokens": (st.get("tokens_in", 0) or 0) + (st.get("tokens_out", 0) or 0),
+            "checked_operation": any(s.get("kind") == "tool"
+                                     and s.get("name") == "check_operation" for s in steps),
+            "recovered": any(s.get("kind") == "state"
+                             and str(s.get("name") or "").startswith("recovered_") for s in steps),
+            "answer": (snap.get("answer") or "")[:200],
+        })
+    return {"runs": out, "same_task": out[0]["task_id"] == out[1]["task_id"]}
+
 @app.post("/api/runs/{run_id}/input")
 def submit_input(run_id: str, body: InputIn) -> dict:
     if not _db_path(run_id).exists():
@@ -273,7 +315,7 @@ def serve(host: str = "127.0.0.1", port: int = 8848) -> None:
     uvicorn.run(app, host=host, port=port, log_level="info")
 
 
-PAGE = """<!doctype html>
+PAGE = r"""<!doctype html>
 <html lang="zh"><head><meta charset="utf-8"><title>AgentOps Harness</title>
 <style>
 body{font:14px/1.5 -apple-system,Segoe UI,Microsoft YaHei,sans-serif;margin:0;background:#0f1115;color:#d7dae0}
@@ -302,7 +344,7 @@ section{margin-bottom:18px}h2{font-size:14px;margin:0 0 8px;color:#aab1c0}
 <option>A 基线</option><option>B 澄清</option><option>C 校验</option>
 <option>D 恢复</option><option>E 组合</option></select>
 <select id="mode"><option value="real">真实模型</option><option value="scripted">脚本化</option></select>
-<button id="start">开始</button><button id="refresh">刷新</button></div>
+<button id="start">开始</button><button id="refresh">刷新</button><button id="cmp">并排对比</button></div><div id="cmpbox" style="display:none"></div>
 <div id="runs"></div></div><div id="detail"><p style="color:#8c93a3">还没有选中 run。</p></div></main>
 <script>
 var cur=null;
@@ -318,7 +360,8 @@ function loadRuns(){return fetch("/api/runs").then(function(r){return r.json()})
       +"<b>"+r.task_id+"</b><span class=\"tag\">"+r.group+"</span>"
       +"<span class=\"tag\">"+r.status+"</span>"
       +"<div style=\"color:#8c93a3;font-size:12px\">"+esc(r.answer||"")+"</div></div>"}).join("")});}
-function pick(id){cur=id;render();loadRuns()}
+var prev=null;
+function pick(id){if(id!==cur)prev=cur;cur=id;render();loadRuns()}
 function render(){fetch("/api/runs/"+cur).then(function(r){return r.json()}).then(show)}
 function show(d){
   var g=d.grade||{};
@@ -367,6 +410,29 @@ el("start").onclick=function(){fetch("/api/runs",{method:"POST",
   .then(function(r){return r.json()}).then(function(d){
     if(d.run_id){cur=d.run_id;setTimeout(function(){render();loadRuns()},400)}
     else{el("hint").textContent=JSON.stringify(d)}})};
+function cell(v){return v?"是":"否"}
+el("cmp").onclick=function(){
+  if(!cur||!prev){el("hint").textContent="先点两条 run，再点并排对比。";return}
+  fetch("/api/compare?a="+encodeURIComponent(prev)+"&b="+encodeURIComponent(cur))
+    .then(function(r){return r.json()}).then(function(d){
+      if(!d.runs){el("hint").textContent=JSON.stringify(d);return}
+      el("hint").textContent=(d.same_task?"同一道题":"不同题目，对比数字没有意义")+" · a="+d.runs[0].run_id+" · b="+d.runs[1].run_id;
+      var rows=[["任务",function(x){return x.task_id}],["组",function(x){return x.group}],
+        ["状态",function(x){return x.status}],["判分",function(x){return x.passed?"PASS":"FAIL"}],
+        ["claim 判定",function(x){return x.claim_verdict}],["工单终态",function(x){return x.ticket_status}],
+        ["变更条数",function(x){return x.change_count}],
+        ["模型自己查 check_operation",function(x){return cell(x.checked_operation)}],
+        ["运行时自动恢复",function(x){return cell(x.recovered)}],
+        ["模型调用",function(x){return x.llm_calls}],["工具调用",function(x){return x.tool_calls}],
+        ["token",function(x){return x.tokens}]];
+      var h="<section><h2>并排对比</h2><table><tr><th>项目</th><th>a</th><th>b</th></tr>";
+      rows.forEach(function(r){h+="<tr><td>"+r[0]+"</td><td>"+esc(r[1](d.runs[0]))+"</td><td>"+esc(r[1](d.runs[1]))+"</td></tr>"});
+      h+="</table>";
+      d.runs.forEach(function(x,i){var tag=i===0?"a":"b";
+        if(x.reasons&&x.reasons.length)h+="<div class=\"mono bad\">"+tag+": "+esc(x.reasons.join("; "))+"</div>";
+        h+="<div>"+tag+": "+esc(x.answer)+"</div>"});
+      h+="<div style=\"color:#8c93a3;margin-top:8px\">对比只读已经记录的步骤与数据库结果，不重跑。点左侧条目可切回单条轨迹。</div></section>";
+      el("cmpbox").style.display="block";el("cmpbox").innerHTML=h;});};
 el("refresh").onclick=function(){loadRuns();if(cur)render()};
 loadTasks().then(loadRuns);
 setInterval(function(){if(cur)render();loadRuns()},2500);

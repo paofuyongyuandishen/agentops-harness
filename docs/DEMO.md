@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 39 passed
+python -m pytest -q                                      # 42 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -78,6 +78,18 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
 - 辅助指标里「该问就问了」五组都是 12/12，天花板效应同样存在，它证明的是没退步，不是机制更强；
 - C 组的「前置校验」只能拦住**这一次**写入，拦不住模型换个目标再写一次；
 - B 组（澄清注入）只对 `missing_info` 模板生效，却整体改变了模型的行动倾向，早期一轮里比基线更差。
+
+## 2b. 同一道题的两条轨迹并排看（约 30 秒）
+
+在页面上用 A 组和 D 组各跑一遍同一道故障题（比如 `M3-16`，选「脚本化」时可以秒出），
+左侧选中这两条 run，点**并排对比**。表里会并排给出：
+
+- 工单终态与变更条数——两组必须相同，否则「恢复」就是多写了一次；
+- 模型有没有自己查 `check_operation`——A 组有、D 组没有；
+- 是否出现运行时自动恢复（`recovered_after_timeout`）与调用数、token。
+
+要讲的一句：**判分只看数据库，所以「省了一次往返」只能从轨迹里看出来**，
+这也是这个页面的意义——它不是日志查看器，是把判分依据摆在同一屏上。
 
 ## 3b. 让进程真的死在写入之后（约 60 秒）
 

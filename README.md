@@ -28,13 +28,13 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 39 条通过（规则、operation_id 守卫、负向对照、跨进程恢复、Web 接口、录制回放、报告生成） |
+| 单元测试 | 42 条通过（规则、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、录制回放、报告生成、页面脚本转义） |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
 | 五组对照（正式集 30 条 × 5 组 × 3 次） | 450 题次 435 通过；组间差距落在个别不稳定题上，合并复测后按噪声处理。违规写入 5 题次、不必要追问 0 题次、p95 延迟 11.1–14.0 秒，见 `docs/M3-GROUPS.md` |
 | 真实模型崩溃恢复（T-09/T-11 × A/D） | 真进程 `os._exit(9)` 死在提交后；A/D 都能跑完，D 少一次 `check_operation` 往返，见 `docs/M2-PERSISTENCE.md` §6 |
-| Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管 |
+| Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；选中两条 run 可并排对比轨迹与数据库结果 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
 | CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |
 
@@ -91,6 +91,10 @@ PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 页面上选一个任务、选组、选「真实模型」或「脚本化」，点开始。运行会在两种情况下暂停并把
 控制权交回页面：模型需要追问（`waiting_for_input`）、模型请求写入（`waiting_for_confirmation`）。
 暂停期间进程会退出也无妨——状态已经落库，点提交时由新进程 `from_state` 重建并继续。
+
+左侧选两条 run 再点「并排对比」，会按同一道题把两组的终态、变更条数、判分、
+`check_operation` 次数、是否由运行时自动恢复、调用数与 token 排成一张表——
+演示时不必靠肉眼看两条轨迹。
 
 页面展示的是判分依据，不是模型的自述：
 
