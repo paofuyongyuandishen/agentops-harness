@@ -168,6 +168,7 @@ tests/              规则、守卫、负向对照的回归测试
 - [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md)：崩溃恢复对照（A 组 vs D 组），真进程死亡
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化与 Web 层设计
 - [docs/DEMO.md](docs/DEMO.md)：三分钟演示脚本——演示哪三段、每段讲什么、常见追问怎么答
+- [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md)：项目复盘——被现实推翻的五个判断，以及这份数据**不能**证明什么
 
 ## 下一步
 

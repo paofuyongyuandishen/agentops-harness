@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install pydantic fastapi 'uvicorn[standard]' httpx pytest
+      - name: Unit tests
+        # 含 rules / operation_id 守卫 / 判分器 / 负向对照(naive) / 跨进程恢复 / Web 接口
+        run: python -m pytest -q
+      - name: Task-set reachability (no model, no tokens)
+        run: python scripts/check_tasks.py
+      - name: Deterministic replay of the kickoff set
+        run: python scripts/run_scripted.py
+
+  # 真实模型评测不进 PR 门禁：它花钱、有随机性，失败不代表代码坏了。
+  # 需要时手动跑：
+  #   python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+  #       --groups A,B,C,D,E --client openai --repeat 3 --out runs/m3_groups
