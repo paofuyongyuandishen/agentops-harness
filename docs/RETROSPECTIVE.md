@@ -161,6 +161,9 @@ M2 的对照测试用 `subprocess` 调 `scripts/run_recovery.py`，那个脚本�
   递增序号，只用于脚本化集合；真实模型运行仍然用 uuid（那里不需要可复现的 id，需要唯一）。
 - 脚本化结果行不再写 `duration_ms`——墙钟时间本来就不是可复现的量，也没有任何判分依赖它。
 - 测试改用 `AGENTOPS_RECOVERY_OUT=<tmp_path>`，不再往被跟踪的文件里写。
+- 顺带查出来一件事：脚本化集合里每个任务原来共用一个 `run_det0001`（`run_id` 为空时自动生成，
+  而自动生成的值在确定模式下是同一个常量）。两个任务的数据库行因此同名，轨迹页里分不出谁是谁；
+  现在按任务给 `run_det_T01` 这样的 id，并由测试断言 `len(set(ids)) == len(ids)`。
 
 改完后连续两次 `run_scripted.py` 得到 md5 相同的文件，并被 `tests/test_scripted_determinism.py`
 钉住（去掉 `deterministic_ids` 这条测试立刻失败，已实测）。教训：**凡是提交进仓库的产物，
