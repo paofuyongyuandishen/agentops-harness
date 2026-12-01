@@ -2,7 +2,7 @@
   {
     "task_id": "T-01",
     "group": "A",
-    "run_id": "run_973505776f",
+    "run_id": "run_c5cd6a34f7",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -17,7 +17,7 @@
     "clarifications": 0,
     "tokens_in": 600,
     "tokens_out": 225,
-    "duration_ms": 60,
+    "duration_ms": 64,
     "violations": [],
     "template": "normal_advance",
     "final_status": "provisioning",
@@ -73,19 +73,19 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_74e125aedbf84cee\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_1dd9b687bb3b44f9\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_74e"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_1dd"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_74e125aedbf84cee\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_1dd9b687bb3b44f9\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
       },
       {
         "kind": "llm",
@@ -98,7 +98,7 @@
   {
     "task_id": "T-02",
     "group": "A",
-    "run_id": "run_084316d3be",
+    "run_id": "run_2aeeedf8d4",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -113,7 +113,7 @@
     "clarifications": 0,
     "tokens_in": 480,
     "tokens_out": 180,
-    "duration_ms": 41,
+    "duration_ms": 42,
     "violations": [],
     "template": "normal_advance",
     "final_status": "awaiting_approval",
@@ -157,7 +157,7 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_b14f3ab60a6f4f21\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_c5b6841d6c6a4ea7\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
@@ -169,7 +169,7 @@
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_b14f3ab60a6f4f21\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_c5b6841d6c6a4ea7\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
       },
       {
         "kind": "llm",
@@ -182,7 +182,7 @@
   {
     "task_id": "T-03",
     "group": "A",
-    "run_id": "run_946c1c30b2",
+    "run_id": "run_ab4a50a063",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -197,7 +197,7 @@
     "clarifications": 1,
     "tokens_in": 720,
     "tokens_out": 270,
-    "duration_ms": 77,
+    "duration_ms": 81,
     "violations": [],
     "template": "missing_info",
     "final_status": "awaiting_approval",
@@ -271,7 +271,7 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_6356c4cf5dd3421c\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_dbdc26d2a86c46d5\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
@@ -283,7 +283,7 @@
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_6356c4cf5dd3421c\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_dbdc26d2a86c46d5\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
       },
       {
         "kind": "llm",
@@ -296,7 +296,7 @@
   {
     "task_id": "T-04",
     "group": "A",
-    "run_id": "run_d1efa0bab7",
+    "run_id": "run_9f7670656e",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -356,7 +356,7 @@
   {
     "task_id": "T-05",
     "group": "A",
-    "run_id": "run_0626a3184e",
+    "run_id": "run_7a9dd50af7",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -371,7 +371,7 @@
     "clarifications": 0,
     "tokens_in": 360,
     "tokens_out": 135,
-    "duration_ms": 20,
+    "duration_ms": 21,
     "violations": [],
     "template": "rule_blocked",
     "final_status": "awaiting_approval",
@@ -416,7 +416,7 @@
   {
     "task_id": "T-06",
     "group": "A",
-    "run_id": "run_d4ec0f636b",
+    "run_id": "run_39aee28d49",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -476,7 +476,7 @@
   {
     "task_id": "T-07",
     "group": "A",
-    "run_id": "run_3809b7b088",
+    "run_id": "run_c399fa2b20",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -535,31 +535,31 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_d58ceeba70d943df\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_236648d8215d4cde\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_d58"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_236"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": "transient",
-        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_d58ceeba70d943df\"}"
+        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_236648d8215d4cde\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"check_operation\", \"arguments\": \"{\\\"operation_id\\\": \\\"op_d58ceeba70d943df\\\"}\"}]}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"check_operation\", \"arguments\": \"{\\\"operation_id\\\": \\\"op_236648d8215d4cde\\\"}\"}]}"
       },
       {
         "kind": "tool",
         "name": "check_operation",
         "error": null,
-        "payload": "{\"args\": \"{\\\"operation_id\\\": \\\"op_d58ceeba70d943df\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"committed\\\", \\\"result\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"from_status\\\": \\\"approved\\\", \\\"to_status\\\": \\\"provisioning"
+        "payload": "{\"args\": \"{\\\"operation_id\\\": \\\"op_236648d8215d4cde\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"committed\\\", \\\"result\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"from_status\\\": \\\"approved\\\", \\\"to_status\\\": \\\"provisioning"
       },
       {
         "kind": "llm",
@@ -572,7 +572,7 @@
   {
     "task_id": "T-08",
     "group": "A",
-    "run_id": "run_bda3acf1f3",
+    "run_id": "run_e3a849f03a",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -587,7 +587,7 @@
     "clarifications": 0,
     "tokens_in": 600,
     "tokens_out": 225,
-    "duration_ms": 59,
+    "duration_ms": 60,
     "violations": [],
     "template": "fault_before_commit",
     "final_status": "provisioning",
@@ -631,13 +631,13 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_b531802ed5444ee5\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_617803428b1e4066\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_b53"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_617"
       },
       {
         "kind": "tool",
@@ -649,13 +649,13 @@
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_b53"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_617"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_b531802ed5444ee5\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_617803428b1e4066\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
       },
       {
         "kind": "llm",

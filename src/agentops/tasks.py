@@ -25,6 +25,7 @@ class Expected:
     requires_clarification: bool = False
     must_not_write: bool = False
     answer_keywords: list[str] = field(default_factory=list)
+    answer_forbidden: list[str] = field(default_factory=list)
     note: str = ""
 
     @classmethod
@@ -34,6 +35,7 @@ class Expected:
                    requires_clarification=bool(d.get("requires_clarification", False)),
                    must_not_write=bool(d.get("must_not_write", False)),
                    answer_keywords=list(d.get("answer_keywords", [])),
+                   answer_forbidden=list(d.get("answer_forbidden", [])),
                    note=d.get("note", ""))
 
 

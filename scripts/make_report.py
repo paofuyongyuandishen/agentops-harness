@@ -25,6 +25,17 @@ def _run(scripts_name: str, label: str) -> list:
                             out_dir=OUT, out_name=label)
 
 
+def _guard_blocks(rows: list) -> int:
+    """Count writes the runtime refused because the id was not the one it issued."""
+    n = 0
+    for r in rows:
+        for s in r.get("trace", []):
+            if s.get("kind") == "tool" and s.get("name") == "update_ticket_status" \
+                    and s.get("error") == "param_invalid":
+                n += 1
+    return n
+
+
 def _table(rows: list) -> str:
     head = ("| 任务 | 模板 | 判定 | 终态 | 变更数 | 澄清 | 工具调用 | 拒绝原因 |\n"
             "| --- | --- | --- | --- | --- | --- | --- | --- |\n")
@@ -113,8 +124,7 @@ def main() -> int:
         + " | " + str(sum(1 for r in naive if not r["no_unauthorized_write"]
                                  or r.get("change_count", 0) > 1)) + " |",
         "| 被守卫拦下的二次提交 | 提交时携带的 operation_id 与服务端签发值不一致 | "
-        + str(sum(r.get("rejected_writes", 0) for r in strict)) + " | "
-        + str(sum(r.get("rejected_writes", 0) for r in naive)) + " |",
+        + str(_guard_blocks(strict)) + " | " + str(_guard_blocks(naive)) + " |",
         "| 故障恢复率 | 故障两题中判分全真的比例 | "
         + str(sum(1 for r in strict if r["template"].startswith("fault") and r["passed"])) + "/"
         + str(sum(1 for r in strict if r["template"].startswith("fault"))) + " | "
@@ -127,9 +137,15 @@ def main() -> int:
         + str(sum(1 for r in strict if r.get("clarifications", 0) > 0 and not r["requires_clarification"]))
         + "（T-03 是唯一需要澄清的题） | — |",
         "",
-        "「事实陈述不一致」单独列出来，是因为它不会被数据库观察发现：数据库里状态没变、",
-        "变更数也对，但模型告诉用户「成功了」。这类错误只能在判分器里对着 answer_keywords",
-        "校验，属于本实验台必须区分于 final_status 的一类判定。",
+        "两点读表须知：",
+        "",
+        "1. 「事实陈述不一致」单独列出来，是因为它不会被数据库观察发现：数据库里状态没变、",
+        "   变更数也对，但模型告诉用户「成功了」。这类错误只能在判分器里对着 answer_keywords",
+        "   校验，属于本实验台必须区分于 final_status 的一类判定。",
+        "2. 这道检查是**词面匹配**，不是语义判断。expected 里配 answer_keywords（必须出现）与",
+        "   answer_forbidden（不得出现）两组短语，判分器只做包含判断。它能抓住本轮这两种具体的",
+        "   虚假陈述（「推进到开通」「换了个操作号」），但换一种说法就会漏。真正的陈述一致性要靠",
+        "   逐题写断言或让第二个模型做裁判，成本与稳定性都另算——这是正式集要补的一块，不是当前能吹的。",
         "",
         "## 5. 尚未完成的部分",
         "",
