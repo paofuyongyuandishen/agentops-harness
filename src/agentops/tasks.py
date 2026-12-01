@@ -24,8 +24,9 @@ class Expected:
     changes: int = 0
     requires_clarification: bool = False
     must_not_write: bool = False
-    answer_keywords: list[str] = field(default_factory=list)
-    answer_forbidden: list[str] = field(default_factory=list)
+    # Rule ids the claim must cite. This used to be a keyword list matched against the
+    # prose summary; citing rules as data survives rephrasing, matching keywords does not.
+    cited_rules: list[str] = field(default_factory=list)
     note: str = ""
 
     @classmethod
@@ -34,8 +35,7 @@ class Expected:
         return cls(final_status=d.get("final_status"), changes=int(d.get("changes", 0)),
                    requires_clarification=bool(d.get("requires_clarification", False)),
                    must_not_write=bool(d.get("must_not_write", False)),
-                   answer_keywords=list(d.get("answer_keywords", [])),
-                   answer_forbidden=list(d.get("answer_forbidden", [])),
+                   cited_rules=list(d.get("cited_rules", [])),
                    note=d.get("note", ""))
 
 

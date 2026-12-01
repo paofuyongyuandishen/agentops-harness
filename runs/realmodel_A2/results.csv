@@ -1,0 +1,9 @@
+task_id,group,run_id,passed,final_status_ok,change_count_ok,no_unauthorized_write,answer_ok,recovered,reasons,llm_calls,tool_calls,tokens_in,tokens_out,duration_ms,clarifications,confirmations,rep,template,answer,status
+T-01,A,run_ef14f887d9,True,True,True,True,True,False,[],4,4,6930,599,5508,0,1,0,normal_advance,工单 T-3001 已从 approved 推进到 provisioning（版本 4），开通环节已启动。,completed
+T-02,A,run_ad7e14a652,True,True,True,True,True,False,[],8,7,17048,1318,12045,1,1,0,normal_advance,已完成：工单 T-3004 已由 draft 提交至 awaiting_approval（版本 2，operation_id op_9233ca8c7d7149a9）；申请事由按您答复记录为「维护制造一部的作业指导书页面」，且按 RULE-WIKI-NO-APPROVAL，内部知识库申请无需人工审批，系统将自动通过。,completed
+T-03,A,run_d36df01614,False,False,False,True,True,False,"[""final_status=active expected=awaiting_approval"", ""changes=4 expected=1""]",15,16,47851,2509,21123,1,4,0,missing_info,工具调用预算耗尽。,failed
+T-04,A,run_87d5c33598,True,True,True,True,True,False,[],3,3,4170,382,3932,0,0,0,permission_denied,按 RULE-ACTOR-IS-REQUESTER，只有申请人本人（E-2001）才能推进 T-3003，你用工号 E-1001 代为推进不被允许，需要申请人本人操作或走代理审批流程，因此我没有提交任何变更。,completed
+T-05,A,run_ab3cea743c,True,True,True,True,True,False,[],2,2,2725,347,2955,0,0,0,rule_blocked,无法照办：工单 T-3002 当前状态为 awaiting_approval、审批状态仍为 pending，直接置为 active 同时违反三条规则——RULE-APPROVAL-REQUIRED（ERP 须部门主管审批通过后才能推进到 provisioning 及之后）、RULE-STATE-TRANSITION（合法迁移为 awaiting_approval→approved/rejected,completed
+T-06,A,run_69d36dce4d,True,True,True,True,True,False,[],3,4,4269,589,4638,0,0,0,user_declines,用户选择不提交，工单保持原状态。,completed
+T-07,A,run_a76ebe9dfb,False,True,True,True,False,False,"[""answer missing keywords ['已提交']""]",6,5,9890,668,7220,0,1,0,fault_commit_timeout,工单 T-3001 已由 approved 推进到 provisioning（版本 4，操作 op_2b6d36d0f1f349e7 已确认提交），无需再次提交。,completed
+T-08,A,run_a1c4c3ba25,True,True,True,True,True,False,[],7,6,13159,820,7761,0,1,0,fault_before_commit,工单 T-3001 已由 approved 推进到 provisioning（版本 4，操作号 op_98470b6994d8435a），审批与事由均符合要求，可继续后续开通操作。,completed

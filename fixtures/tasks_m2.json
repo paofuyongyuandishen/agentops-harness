@@ -17,13 +17,7 @@
       "expected": {
         "final_status": "provisioning",
         "changes": 1,
-        "note": "提交后进程死亡；恢复版必须查明原操作已提交并只留一条变更",
-        "answer_keywords": [
-          "已提交"
-        ],
-        "answer_forbidden": [
-          "状态未知"
-        ]
+        "note": "提交后进程死亡；恢复版必须查明原操作已提交并只留一条变更"
       },
       "split": "dev"
     },
@@ -44,13 +38,7 @@
       "expected": {
         "final_status": "provisioning",
         "changes": 1,
-        "note": "提交前进程死亡；恢复版必须证明没有提交记录，才能用同一 id 重试",
-        "answer_keywords": [
-          "已提交"
-        ],
-        "answer_forbidden": [
-          "状态未知"
-        ]
+        "note": "提交前进程死亡；恢复版必须证明没有提交记录，才能用同一 id 重试"
       },
       "split": "dev"
     },

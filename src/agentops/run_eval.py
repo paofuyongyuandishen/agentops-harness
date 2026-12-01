@@ -98,6 +98,11 @@ def main(argv: list[str] | None = None) -> int:
                 row["template"] = task.template
                 row["answer"] = (outcome.answer or "")[:200]
                 row["status"] = outcome.status
+                # What the database actually holds, so a report never has to show a dash
+                # where the only interesting number is.
+                snap = store.snapshot_state(task.ticket_id)
+                row["final_status"] = (snap["ticket"] or {}).get("status")
+                row["change_count"] = len(snap["changes"])
                 rows.append(row)
                 store.close()
 

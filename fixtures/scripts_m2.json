@@ -42,7 +42,19 @@
       ]
     },
     {
-      "content": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。"
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "unknown",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-09:D": [
@@ -88,7 +100,19 @@
       ]
     },
     {
-      "content": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。"
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-11:A": [
@@ -149,7 +173,19 @@
       ]
     },
     {
-      "content": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。"
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "unknown",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-11:D": [
@@ -210,7 +246,19 @@
       ]
     },
     {
-      "content": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。"
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-10": [
@@ -267,7 +315,19 @@
       ]
     },
     {
-      "content": "已提交。"
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "已按你补充的开通时间与使用范围提交，工单进入 provisioning。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ]
 }

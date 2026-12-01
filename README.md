@@ -72,8 +72,8 @@ export AGENTOPS_API_KEY=sk-...             # 也可写进 .env（已 gitignore�
 src/agentops/
   runtime.py        执行循环：显式状态、确认门、operation_id 守卫、故障注入与恢复
   store.py          工单库与写入事务（版本校验、审批校验、迁移白名单、operation_id 去重）
-  tools.py          四个工具 + 参数校验 + 返回体裁剪 + 错误分类
-  grader.py         判分：终态 / 变更数 / 越权写入 / 陈述关键词 / 是否恢复
+  tools.py          六个工具 + 参数校验 + 返回体裁剪 + 错误分类
+  grader.py         判分：终态 / 变更数 / 越权写入 / 结构化陈述一致性 / 是否恢复
   tasks.py          任务与故障配置的 schema
   llm.py            模型客户端：OpenAI 兼容 / 脚本化 / 录制回放
   run_eval.py       真实模型评测 CLI（多组、重复次数、CSV + 汇总）
@@ -103,6 +103,6 @@ tests/              规则、守卫、负向对照的回归测试
 
 ## 下一步
 
-- 接入真实模型，跑 A 组基线，记录首批失败类型（**当前阻塞：没有模型凭据**）
+- ~~接入真实模型~~：已用 `deepseek-flash` 跑通 A 组基线（见 [docs/BASELINE-REALMODEL-A.md](docs/BASELINE-REALMODEL-A.md)）
 - M3：正式集 30 条（20 开发 + 10 留出），分别实验澄清、校验、恢复与组合，一条命令出逐题结果
 - M4：FastAPI + Web 轨迹页、Docker Compose、回放数据与实验报告

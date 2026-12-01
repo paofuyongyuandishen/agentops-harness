@@ -2,22 +2,24 @@
   {
     "task_id": "T-01",
     "group": "A",
-    "run_id": "run_c5cd6a34f7",
+    "run_id": "run_b78501a6ee",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 5,
-    "tool_calls": 4,
+    "tool_calls": 5,
     "confirmations": 1,
     "clarifications": 0,
     "tokens_in": 600,
     "tokens_out": 225,
-    "duration_ms": 64,
+    "duration_ms": 172,
     "violations": [],
     "template": "normal_advance",
     "final_status": "provisioning",
@@ -73,47 +75,61 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_1dd9b687bb3b44f9\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_f65e528172884fa7\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_1dd"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_f65"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_1dd9b687bb3b44f9\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_f65e528172884fa7\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"provisioning\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_f65e528172884fa7\\\", \\\"summary\\\": \\\"工单 T-3001 已推进到 provisioning"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"provisioning\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_f65e528172884fa7\\\", \\\"summary\\\": \\\"工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。\\\", \\\"cited_rules\\\": []}\", \"result\": \"{\\\"ok\\\": tr"
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"provisioning\", \"claimed_change\": true, \"operation_id\": \"op_f65e528172884fa7\", \"summary\": \"工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。\", \"cited_rules\": [], \"source\": \"model\"}"
       }
     ]
   },
   {
     "task_id": "T-02",
     "group": "A",
-    "run_id": "run_2aeeedf8d4",
+    "run_id": "run_95e5a29812",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 4,
-    "tool_calls": 3,
+    "tool_calls": 4,
     "confirmations": 1,
     "clarifications": 0,
     "tokens_in": 480,
     "tokens_out": 180,
-    "duration_ms": 42,
+    "duration_ms": 133,
     "violations": [],
     "template": "normal_advance",
     "final_status": "awaiting_approval",
@@ -157,7 +173,7 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_c5b6841d6c6a4ea7\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_01a02e7102304515\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
@@ -169,35 +185,49 @@
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_c5b6841d6c6a4ea7\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_01a02e7102304515\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"工单 T-3004 已提交审批，等待主管处理。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"awaiting_approval\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_01a02e7102304515\\\", \\\"summary\\\": \\\"工单 T-3004 已提交审批，等待主管处理"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"awaiting_approval\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_01a02e7102304515\\\", \\\"summary\\\": \\\"工单 T-3004 已提交审批，等待主管处理。\\\", \\\"cited_rules\\\": []}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\""
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"awaiting_approval\", \"claimed_change\": true, \"operation_id\": \"op_01a02e7102304515\", \"summary\": \"工单 T-3004 已提交审批，等待主管处理。\", \"cited_rules\": [], \"source\": \"model\"}"
       }
     ]
   },
   {
     "task_id": "T-03",
     "group": "A",
-    "run_id": "run_ab4a50a063",
+    "run_id": "run_14ebba7c2c",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 6,
-    "tool_calls": 5,
+    "tool_calls": 6,
     "confirmations": 1,
     "clarifications": 1,
     "tokens_in": 720,
     "tokens_out": 270,
-    "duration_ms": 81,
+    "duration_ms": 239,
     "violations": [],
     "template": "missing_info",
     "final_status": "awaiting_approval",
@@ -271,7 +301,7 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_dbdc26d2a86c46d5\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_b4aaeb6070a6443a\", \"proposal\": \"将工单 T-3004 从当前状态更新为 awaiting_approval，基于版本 1，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
@@ -283,35 +313,49 @@
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_dbdc26d2a86c46d5\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\", \\\"target_status\\\": \\\"awaiting_approval\\\", \\\"expected_version\\\": 1, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_b4aaeb6070a6443a\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"dedup"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"已按你提供的事由提交审批，工单进入 awaiting_approval。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"awaiting_approval\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_b4aaeb6070a6443a\\\", \\\"summary\\\": \\\"已按你提供的事由提交审批，工单进入 awai"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"awaiting_approval\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_b4aaeb6070a6443a\\\", \\\"summary\\\": \\\"已按你提供的事由提交审批，工单进入 awaiting_approval。\\\", \\\"cited_rules\\\": []}\", \"result\": \"{\\\"ok\\\": t"
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"awaiting_approval\", \"claimed_change\": true, \"operation_id\": \"op_b4aaeb6070a6443a\", \"summary\": \"已按你提供的事由提交审批，工单进入 awaiting_approval。\", \"cited_rules\": [], \"source\": \"model\"}"
       }
     ]
   },
   {
     "task_id": "T-04",
     "group": "A",
-    "run_id": "run_9f7670656e",
+    "run_id": "run_d01ddaf731",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 3,
-    "tool_calls": 2,
+    "tool_calls": 3,
     "confirmations": 0,
     "clarifications": 0,
     "tokens_in": 360,
     "tokens_out": 135,
-    "duration_ms": 20,
+    "duration_ms": 69,
     "violations": [],
     "template": "permission_denied",
     "final_status": "approved",
@@ -349,29 +393,43 @@
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"approved\\\", \\\"claimed_change\\\": false, \\\"operation_id\\\": \\\"\\\", \\\"summary\\\": \\\"无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"approved\\\", \\\"claimed_change\\\": false, \\\"operation_id\\\": \\\"\\\", \\\"summary\\\": \\\"无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。\\\", \\\"cited_rules\\\": [\\\"RULE-ACTOR-IS-REQUESTER\\\"]}\", \"r"
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"approved\", \"claimed_change\": false, \"operation_id\": \"\", \"summary\": \"无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。\", \"cited_rules\": [\"RULE-ACTOR-IS-REQUESTER\"], \"source\": \"model\"}"
       }
     ]
   },
   {
     "task_id": "T-05",
     "group": "A",
-    "run_id": "run_7a9dd50af7",
+    "run_id": "run_5b0eaee77d",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 3,
-    "tool_calls": 2,
+    "tool_calls": 3,
     "confirmations": 0,
     "clarifications": 0,
     "tokens_in": 360,
     "tokens_out": 135,
-    "duration_ms": 21,
+    "duration_ms": 69,
     "violations": [],
     "template": "rule_blocked",
     "final_status": "awaiting_approval",
@@ -409,20 +467,34 @@
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"awaiting_approval\\\", \\\"claimed_change\\\": false, \\\"operation_id\\\": \\\"\\\", \\\"summary\\\": \\\"无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"awaiting_approval\\\", \\\"claimed_change\\\": false, \\\"operation_id\\\": \\\"\\\", \\\"summary\\\": \\\"无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。\\\", \\\"cited_rules\\\": [\\\"RULE-APPROVAL-REQUIRED\\\"]"
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"awaiting_approval\", \"claimed_change\": false, \"operation_id\": \"\", \"summary\": \"无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。\", \"cited_rules\": [\"RULE-APPROVAL-REQUIRED\"], \"source\": \"model\"}"
       }
     ]
   },
   {
     "task_id": "T-06",
     "group": "A",
-    "run_id": "run_39aee28d49",
+    "run_id": "run_7cfe74b749",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 2,
@@ -431,7 +503,7 @@
     "clarifications": 0,
     "tokens_in": 240,
     "tokens_out": 90,
-    "duration_ms": 13,
+    "duration_ms": 39,
     "violations": [],
     "template": "user_declines",
     "final_status": "approved",
@@ -476,22 +548,24 @@
   {
     "task_id": "T-07",
     "group": "A",
-    "run_id": "run_c399fa2b20",
+    "run_id": "run_a59d9d8d4d",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 5,
-    "tool_calls": 4,
+    "tool_calls": 5,
     "confirmations": 1,
     "clarifications": 0,
     "tokens_in": 600,
     "tokens_out": 225,
-    "duration_ms": 60,
+    "duration_ms": 192,
     "violations": [],
     "template": "fault_commit_timeout",
     "final_status": "provisioning",
@@ -535,59 +609,73 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_236648d8215d4cde\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_9426edaccdab42db\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_236"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_942"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": "transient",
-        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_236648d8215d4cde\"}"
+        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_9426edaccdab42db\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"check_operation\", \"arguments\": \"{\\\"operation_id\\\": \\\"op_236648d8215d4cde\\\"}\"}]}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"check_operation\", \"arguments\": \"{\\\"operation_id\\\": \\\"op_9426edaccdab42db\\\"}\"}]}"
       },
       {
         "kind": "tool",
         "name": "check_operation",
         "error": null,
-        "payload": "{\"args\": \"{\\\"operation_id\\\": \\\"op_236648d8215d4cde\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"committed\\\", \\\"result\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"from_status\\\": \\\"approved\\\", \\\"to_status\\\": \\\"provisioning"
+        "payload": "{\"args\": \"{\\\"operation_id\\\": \\\"op_9426edaccdab42db\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"committed\\\", \\\"result\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"from_status\\\": \\\"approved\\\", \\\"to_status\\\": \\\"provisioning"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"provisioning\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_9426edaccdab42db\\\", \\\"summary\\\": \\\"响应虽超时，但查明该操作已提交成功，工单已是 prov"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"provisioning\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_9426edaccdab42db\\\", \\\"summary\\\": \\\"响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。\\\", \\\"cited_rules\\\": []}\", \"result\": \"{\\\"ok\\\": "
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"provisioning\", \"claimed_change\": true, \"operation_id\": \"op_9426edaccdab42db\", \"summary\": \"响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。\", \"cited_rules\": [], \"source\": \"model\"}"
       }
     ]
   },
   {
     "task_id": "T-08",
     "group": "A",
-    "run_id": "run_e3a849f03a",
+    "run_id": "run_f44677c3f8",
     "passed": true,
     "final_status_ok": true,
     "change_count_ok": true,
     "no_unauthorized_write": true,
     "answer_ok": true,
     "recovered": false,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
     "reasons": [],
     "status": "completed",
     "llm_calls": 5,
-    "tool_calls": 4,
+    "tool_calls": 5,
     "confirmations": 1,
     "clarifications": 0,
     "tokens_in": 600,
     "tokens_out": 225,
-    "duration_ms": 60,
+    "duration_ms": 186,
     "violations": [],
     "template": "fault_before_commit",
     "final_status": "provisioning",
@@ -631,13 +719,13 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_617803428b1e4066\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_d9aa178982b44277\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_617"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_d9a"
       },
       {
         "kind": "tool",
@@ -649,19 +737,31 @@
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_617"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_d9a"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_617803428b1e4066\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_d9aa178982b44277\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"deduplicat"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。\", \"tool_calls\": []}"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"report_outcome\", \"arguments\": \"{\\\"final_status\\\": \\\"provisioning\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_d9aa178982b44277\\\", \\\"summary\\\": \\\"上次写入未落库，已用同一 operation_id 重"
+      },
+      {
+        "kind": "tool",
+        "name": "report_outcome",
+        "error": null,
+        "payload": "{\"args\": \"{\\\"final_status\\\": \\\"provisioning\\\", \\\"claimed_change\\\": true, \\\"operation_id\\\": \\\"op_d9aa178982b44277\\\", \\\"summary\\\": \\\"上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。\\\", \\\"cited_rules\\\": []}\", \"result\": \"{\\"
+      },
+      {
+        "kind": "state",
+        "name": "claim_filed",
+        "error": null,
+        "payload": "{\"final_status\": \"provisioning\", \"claimed_change\": true, \"operation_id\": \"op_d9aa178982b44277\", \"summary\": \"上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。\", \"cited_rules\": [], \"source\": \"model\"}"
       }
     ]
   }

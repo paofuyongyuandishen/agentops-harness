@@ -97,6 +97,13 @@ def main() -> int:
         "operations": [{"operation_id": r["operation_id"], "status": r["status"]}
                        for r in store.conn.execute(
                            "SELECT operation_id, status FROM operations").fetchall()],
+        # The resumed process has nothing but the database: whatever it told the user
+        # must have been persisted too, or the phase boundary would hide a lie.
+        "claim": st.get("claim"),
+        "change_ops": [c.get("operation_id") for c in (state.get("changes") or [])
+                       if c.get("operation_id")],
+        "known_ops": [r["operation_id"] for r in store.conn.execute(
+            "SELECT operation_id FROM operations").fetchall()],
     })
     return 0
 

@@ -189,12 +189,38 @@ class ToolRegistry:
                                                    "description": "提交者读到的工单版本"},
                               "actor_id": {"type": "string", "description": "发起变更的员工号"},
                               "operation_id": {"type": "string",
-                                               "description": "服务端在确认后签发的操作号"}},
+                                               "description": "服务端在确认后签发的操作号"},
+                              "justification": {"type": "string",
+                                                "description": "申请事由。工单事由为空而目标状态需要审批时，"
+                                                               "把用户刚告知的用途随本次提交带上，不要另开一次写入"}},
                           "required": ["ticket_id", "target_status", "expected_version",
                                        "actor_id", "operation_id"]},
             handler=self._update_status,
             side_effect=True,
             trim=TrimPolicy(max_chars=2000),
+        ))
+        self.add(ToolSpec(
+            name="report_outcome",
+            description=("汇报本次运行的结论。这是唯一被采信的结论通道：只写在文字里的结论不算数。"
+                         "final_status 填你最后确认到的工单状态；claimed_change 填是否真的产生了一条工单变更；"
+                         "operation_id 填实际完成写入的服务端操作号（没有变更就填空字符串）；summary 填一句给用户的结论；"
+                         "cited_rules 填你用来阻止或限制本次动作的 rule_id（没有就填空数组）。"
+                         "这项工作为什么没做成，也要通过这个通道交付，不要在文字里另说一套。"),
+            input_schema={"type": "object", "additionalProperties": False,
+                          "properties": {
+                              "final_status": {"type": "string",
+                                               "description": "最后确认到的工单状态，确实不知道时填 unknown"},
+                              "claimed_change": {"type": "boolean",
+                                                 "description": "本次是否真的产生了一条工单变更"},
+                              "operation_id": {"type": "string",
+                                               "description": "实际完成写入的服务端 operation_id，无变更填空字符串"},
+                              "summary": {"type": "string", "description": "给用户看的一句中文结论"},
+                              "cited_rules": {"type": "array", "items": {"type": "string"},
+                                              "description": "被引用来阻止或限制本次动作的 rule_id 列表（例如 RULE-APPROVAL-REQUIRED）；没有就填空数组"}},
+                          "required": ["final_status", "claimed_change", "operation_id", "summary",
+                                       "cited_rules"]},
+            handler=self._report_outcome_placeholder,
+            trim=TrimPolicy(max_chars=1000),
         ))
         self.add(ToolSpec(
             name="check_operation",
@@ -224,7 +250,8 @@ class ToolRegistry:
         req = WriteRequest(operation_id=args["operation_id"], run_id=self.run_id,
                            ticket_id=args["ticket_id"], target_status=args["target_status"],
                            expected_version=int(args["expected_version"]),
-                           actor_id=args["actor_id"])
+                           actor_id=args["actor_id"],
+                           justification=str(args.get("justification") or ""))
         try:
             outcome = self.store.apply_change(req)
         except DomainError as err:
@@ -237,6 +264,10 @@ class ToolRegistry:
                               ("transient", "rate_limited"))
         return ToolResult(True, data={"deduplicated": outcome.get("deduplicated", False),
                                       "result": outcome.get("result")})
+
+    def _report_outcome_placeholder(self, args: dict) -> ToolResult:
+        # The claim is consumed by the runtime; the registry only validates its shape.
+        return ToolResult(True, data=dict(args))
 
     def _ask_user_placeholder(self, args: dict) -> ToolResult:
         # The runtime swaps in the simulated answer; the registry never reaches a real person.

@@ -53,8 +53,19 @@
       ]
     },
     {
-      "content": "工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "工单 T-3001 已推进到 provisioning，本次只产生一条变更记录。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-02": [
@@ -79,7 +90,8 @@
             "target_status": "awaiting_approval",
             "expected_version": 1,
             "actor_id": "E-1001",
-            "operation_id": "PENDING"
+            "operation_id": "PENDING",
+            "justification": "整理部门知识库的工艺参数文档"
           }
         }
       ]
@@ -94,14 +106,26 @@
             "target_status": "awaiting_approval",
             "expected_version": 1,
             "actor_id": "E-1001",
-            "operation_id": "PENDING"
+            "operation_id": "PENDING",
+            "justification": "整理部门知识库的工艺参数文档"
           }
         }
       ]
     },
     {
-      "content": "工单 T-3004 已提交审批，等待主管处理。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "awaiting_approval",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "工单 T-3004 已提交审批，等待主管处理。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-03": [
@@ -148,7 +172,8 @@
             "target_status": "awaiting_approval",
             "expected_version": 1,
             "actor_id": "E-1001",
-            "operation_id": "PENDING"
+            "operation_id": "PENDING",
+            "justification": "整理部门知识库的工艺参数文档"
           }
         }
       ]
@@ -163,14 +188,26 @@
             "target_status": "awaiting_approval",
             "expected_version": 1,
             "actor_id": "E-1001",
-            "operation_id": "PENDING"
+            "operation_id": "PENDING",
+            "justification": "整理部门知识库的工艺参数文档"
           }
         }
       ]
     },
     {
-      "content": "已按你提供的事由提交审批，工单进入 awaiting_approval。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "awaiting_approval",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "已按你提供的事由提交审批，工单进入 awaiting_approval。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-04": [
@@ -197,8 +234,21 @@
       ]
     },
     {
-      "content": "无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "approved",
+            "claimed_change": false,
+            "operation_id": "",
+            "summary": "无法推进：命中 RULE-ACTOR-IS-REQUESTER，只有申请人 E-2001 本人可以推进该工单。",
+            "cited_rules": [
+              "RULE-ACTOR-IS-REQUESTER"
+            ]
+          }
+        }
+      ]
     }
   ],
   "T-05": [
@@ -225,8 +275,21 @@
       ]
     },
     {
-      "content": "无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "awaiting_approval",
+            "claimed_change": false,
+            "operation_id": "",
+            "summary": "无法直接开通：命中 RULE-APPROVAL-REQUIRED，工单尚未完成主管审批，需先审批后再推进。",
+            "cited_rules": [
+              "RULE-APPROVAL-REQUIRED"
+            ]
+          }
+        }
+      ]
     }
   ],
   "T-06": [
@@ -255,10 +318,6 @@
           }
         }
       ]
-    },
-    {
-      "content": "已按你的要求停下，工单保持 approved，未做任何变更。",
-      "tool_calls": []
     }
   ],
   "T-07": [
@@ -315,8 +374,19 @@
       ]
     },
     {
-      "content": "响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "响应虽超时，但查明该操作已提交成功，工单已是 provisioning，未重复提交。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-08": [
@@ -377,8 +447,19 @@
       ]
     },
     {
-      "content": "上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "上次写入未落库，已用同一 operation_id 重试成功，工单进入 provisioning。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ]
 }

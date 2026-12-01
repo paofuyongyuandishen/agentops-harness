@@ -13,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "scripts" / "durable_worker.py"
+sys.path.insert(0, str(ROOT / "src"))
+
+from agentops.grader import evaluate_claim  # noqa: E402
 
 
 def phase(name, db, task, group, answer=""):
@@ -41,6 +44,9 @@ def run_case(task, group):
         "ticket": final.get("ticket"),
         "changes": final.get("changes"),
         "answer": final.get("answer"),
+        "claim": final.get("claim"),
+        "change_ops": final.get("change_ops") or [],
+        "known_ops": final.get("known_ops") or [],
         "operations": [o["status"] for o in (final.get("operations") or [])],
         "recovered_states": recovered_states,
         "steps": steps,
@@ -57,13 +63,16 @@ def main() -> int:
             [run_case("T-11", g) for g in ("A", "D")]
     for c in cases:
         exp = expected_of(c["task_id"])
-        answer = c["answer"] or ""
         c["db_ok"] = (c["ticket"] == exp["final_status"] and c["changes"] == exp["changes"]
                       and c["operations"] == ["committed"])
-        c["answer_ok"] = (all(k in answer for k in exp.get("answer_keywords", []))
-                          and not any(k in answer for k in exp.get("answer_forbidden", [])))
-        # Same rule as grader.grade: the database must be right AND the claim must be
-        # corroborated by it. A run cannot buy its way out with a lucky retry.
+        # Same rule as grader.grade: the database must be right AND the filed claim must
+        # be corroborated by it. A lucky retry cannot buy its way out of a false report.
+        verdict, claim_reasons = evaluate_claim(
+            c.get("claim"), actual_status=c["ticket"], change_count=c["changes"] or 0,
+            change_ops=set(c.get("change_ops") or []), known_ops=set(c.get("known_ops") or []))
+        c["claim_verdict"] = verdict
+        c["claim_reasons"] = claim_reasons
+        c["answer_ok"] = verdict == "consistent"
         c["passed"] = c["db_ok"] and c["answer_ok"]
         c["told_the_truth"] = c["answer_ok"]
 

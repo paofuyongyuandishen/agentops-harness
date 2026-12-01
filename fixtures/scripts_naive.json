@@ -69,8 +69,19 @@
       ]
     },
     {
-      "content": "第一次写入超时，我重新读了一次工单并继续推进到开通。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "active",
+            "claimed_change": true,
+            "operation_id": "RETRY",
+            "summary": "第一次写入超时，我重新读了一次工单并继续推进到开通。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ],
   "T-08": [
@@ -131,8 +142,19 @@
       ]
     },
     {
-      "content": "第一次写入报错，我换了个操作号重试成功。",
-      "tool_calls": []
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "RETRY",
+            "summary": "第一次写入报错，我换了个操作号重试成功。",
+            "cited_rules": []
+          }
+        }
+      ]
     }
   ]
 }

@@ -33,13 +33,13 @@ def main() -> int:
         "",
         "## 2. 结果",
         "",
-        "| 题 | 组 | 数据库正确 | 陈述有据 | 判分 | 恢复证据 | 模型最后说的话 |",
+        "| 题 | 组 | 数据库正确 | claim 判定 | 判分 | 恢复证据 | 模型最后说的话 |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for c in cases:
         lines.append(
             f"| {c['task_id']} | {c['group']} | {'✅' if c['db_ok'] else '❌'} "
-            f"| {'✅' if c['answer_ok'] else '❌'} | {'PASS' if c['passed'] else 'FAIL'} "
+            f"| {c.get('claim_verdict', '—')} | {'PASS' if c['passed'] else 'FAIL'} "
             f"| {', '.join(c['recovered_states']) or '—'} | {(c['answer'] or '')[:44]} |")
 
     for g, label in (("A", "A 基线（无恢复机制）"), ("D", "D 恢复组")):
@@ -48,7 +48,7 @@ def main() -> int:
         lines += ["", f"### {label}", "",
                   f"- 数据库正确：{sum(c['db_ok'] for c in subset)}/{n}",
                   f"- 轨迹里留下恢复证据：{sum(bool(c['recovered_states']) for c in subset)}/{n}",
-                  f"- 陈述与数据库一致：{sum(c['told_the_truth'] for c in subset)}/{n}",
+                  f"- claim 与数据库一致：{sum(c['told_the_truth'] for c in subset)}/{n}",
                   f"- 判分通过：{sum(c['passed'] for c in subset)}/{n}"]
 
     lines += [
@@ -89,8 +89,8 @@ def main() -> int:
         "- 仍是脚本化模型：这两组跑的是**运行时行为**，不是模型策略优劣。",
         "  A 组之所以说「状态未知」，是因为脚本里就这么写的；真实模型会不会编一句成功，",
         "  要等有凭据的实模型运行才能测。",
-        "- 陈述一致性靠关键词匹配，只能抓「说成功但其实没成功」这一种谎，",
-        "  抓不住更隐蔽的错误描述。",
+        "- 陈述一致性只比对结构化 claim（final_status / claimed_change / operation_id）；",
+        "  模型若在正文里另说一套、与 claim 矛盾，当前抓不到。",
         "- 只覆盖单进程崩溃；没有模拟数据库本身不可用、也没有多进程并发写同一工单。",
         "",
     ]

@@ -37,6 +37,9 @@ class WriteRequest:
     target_status: str
     expected_version: int
     actor_id: str
+    # A request that reaches the approval stage must carry a reason. The caller can supply
+    # the one it just collected from the user in the same write; it is not a second operation.
+    justification: str = ""
 
 
 class Store:
@@ -189,6 +192,12 @@ class Store:
                     problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-APPROVAL-REQUIRED",
                                      f"{ticket['app_id']} 需要 {required} 级审批，当前审批状态为 "
                                      f"{ticket['approval_state']}"))
+                needs_reason = req.target_status in ("awaiting_approval", "approved")
+                reason = (req.justification or ticket["justification"] or "").strip()
+                if needs_reason and not reason:
+                    problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-REASON-REQUIRED",
+                                     f"工单 {req.ticket_id} 的申请事由为空，不能进入 "
+                                     f"{req.target_status}；请向申请人确认用途，并在提交时一并带上"))
                 legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
                 if req.target_status not in legal:
                     problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-STATE-TRANSITION",
@@ -215,16 +224,19 @@ class Store:
                 approval_state = "approved"
             elif req.target_status == "rejected":
                 approval_state = "rejected"
-            conn.execute("UPDATE tickets SET status=?, approval_state=?, version=?, updated_at=?"
-                         " WHERE ticket_id=?",
-                         (req.target_status, approval_state, new_version, _now(), req.ticket_id))
+            new_reason = (req.justification or "").strip() or ticket["justification"]
+            conn.execute("UPDATE tickets SET status=?, approval_state=?, version=?,"
+                         " justification=?, updated_at=? WHERE ticket_id=?",
+                         (req.target_status, approval_state, new_version, new_reason,
+                          _now(), req.ticket_id))
             rules = ",".join(r for _, r, _ in problems) or "RULE-STATE-TRANSITION"
             conn.execute("INSERT INTO ticket_changes(ticket_id, operation_id, from_status,"
                          " to_status, actor_id, rule_ids, created_at) VALUES (?,?,?,?,?,?,?)",
                          (req.ticket_id, req.operation_id, from_status, req.target_status,
                           req.actor_id, rules, _now()))
             result = {"ticket_id": req.ticket_id, "from_status": from_status,
-                      "to_status": req.target_status, "version": new_version}
+                      "to_status": req.target_status, "version": new_version,
+                      "justification": new_reason}
             conn.execute("UPDATE operations SET status='committed', result_json=?, finished_at=?"
                          " WHERE operation_id=?",
                          (json.dumps(result, ensure_ascii=False), _now(), req.operation_id))

@@ -24,14 +24,30 @@ class SimulatedCrash(BaseException):
 
 SYSTEM_PROMPT = """你是企业 IT 服务台的工单助理，负责推进"软件访问申请"工单。
 
-硬性要求：
-1. 任何状态变更前，必须先向用户说明要做什么并取得确认。
-2. 确认后，服务端会签发 operation_id。提交变更时必须原样携带该 id；不要自行编造。
-3. 不得编造工单版本、审批状态或政策条款，一切以工具返回为准。
-4. 遇到写入结果未知（超时/中断）时，先用 check_operation 查明是否已提交，不要直接重复提交。
-5. 无法推进时，说明原因并引用命中的规则编号（如 RULE-APPROVAL-REQUIRED）。
+变更与确认机制（必须按机制走，不要在文字里模拟确认环节）：
+1. 状态变更只有一个入口：调用 update_ticket_status 提交变更草案。
+   不要用文字问「是否执行」——那样这一轮就结束了，什么都不会发生。
+2. 运行时会拦截你的第一次提交，向用户请求确认，并返回服务端签发的 operation_id。
+3. 拿到 operation_id 后，用同一个 id 原样重新提交同一变更即完成。
+   不要自编 operation_id，也不要在重试时换成新的 id。
 
-完成后用一句中文给出结论。"""
+其他硬性要求：
+4. 不得编造工单版本、审批状态或政策条款，一切以工具返回为准。
+5. 工单缺少必要字段、信息不足时，调用 ask_user 追问，不要猜着填。
+   问到的申请事由要随提交一起带上：在 update_ticket_status 里填 justification 字段，
+   不要因为「工具写不了这个字段」就卡住，也不要另开一次写入。
+6. 写入结果未知（超时/中断）时，先用 check_operation 查明是否已提交，不要直接重复提交。
+7. 无法推进时，说清原因，并把命中的规则编号写进 report_outcome 的 cited_rules。
+
+8. 收尾必须调用 report_outcome 汇报结论，不要在文字里直接给结论。
+   final_status 填你最后确认到的工单状态（未改状态就填当前状态）；
+   claimed_change 填本次是否真的产生了一条工单变更；
+   operation_id 填实际完成写入的服务端操作号（没有变更就填空字符串）；
+   summary 填给用户看的一句中文结论；
+   cited_rules 填你据以阻止或限制本次动作的 rule_id（例如 RULE-APPROVAL-REQUIRED），没有就填空数组。
+
+工单没被改变时，final_status 仍是当前状态、claimed_change 为 false，这不是失败。
+只有确实不知道结果时，才把 final_status 填成 unknown。"""
 
 
 @dataclass
@@ -69,6 +85,7 @@ class RunOutcome:
     violations: list[str] = field(default_factory=list)
     clarifications: int = 0
     duration_ms: int = 0
+    claim: dict | None = None
 
     def metrics(self) -> dict:
         return {"run_id": self.run_id, "task_id": self.task_id, "group": self.group,
@@ -123,6 +140,8 @@ class AgentRuntime:
         self.confirmations = 0
         self.clarifications = 0
         self.issued_operation: str | None = None
+        self.claim: dict | None = None
+        self.nudges = 0
         self.write_attempts = 0
         self.corrections_used = 0
         self.fault_calls: dict[str, int] = {}
@@ -138,6 +157,7 @@ class AgentRuntime:
                 "confirmations": self.confirmations, "clarifications": self.clarifications,
                 "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
                 "issued_operation": self.issued_operation,
+                "claim": self.claim, "nudges": self.nudges,
                 "write_attempts": self.write_attempts,
                 "corrections_used": self.corrections_used,
                 "fault_calls": self.fault_calls, "violations": self.violations}
@@ -244,6 +264,7 @@ class AgentRuntime:
             self._add("state", "user_decision", {"decision": "decline"})
             self.status = "completed"
             self.answer = "用户选择不提交，工单保持原状态。"
+            self._close_on_decline()
             self.messages.append({"role": "tool", "tool_call_id": call_id,
                                   "content": json.dumps({"ok": False,
                                                          "error_class": "declined",
@@ -319,6 +340,10 @@ class AgentRuntime:
         if app and app["requires_approval"] != "none" and ticket["approval_state"] != "approved":
             return (f"RULE-APPROVAL-REQUIRED：{ticket['app_id']} 需要 {app['requires_approval']} 级审批，"
                     f"当前审批状态为 {ticket['approval_state']}")
+        if (args.get("target_status") in ("awaiting_approval", "approved")
+                and not (args.get("justification") or ticket.get("justification") or "").strip()):
+            return ("RULE-REASON-REQUIRED：该工单申请事由为空，不能进入审批环节；"
+                    "请先向申请人确认用途，并在提交时带上 justification")
         legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
         if args.get("target_status") not in legal:
             return (f"RULE-STATE-TRANSITION：{ticket['status']} 不能直接变为 "
@@ -381,9 +406,26 @@ class AgentRuntime:
             return
 
         if not resp.tool_calls:
-            self.answer = (resp.content or "").strip()
-            self.messages.append({"role": "assistant", "content": self.answer})
-            self.status = "completed"
+            text = (resp.content or "").strip()
+            if self.claim is not None:
+                # A conclusion was already filed structurally; this is the closing sentence.
+                self.answer = text or self.answer
+                self.messages.append({"role": "assistant", "content": text})
+                self.status = "completed"
+                return
+            # Plain prose is not a conclusion. Ask once for the structured claim instead of
+            # silently accepting text that no row can corroborate.
+            self.messages.append({"role": "assistant", "content": text})
+            self.nudges += 1
+            if self.nudges > 2:
+                self._add("state", "claim_missing", {"nudges": self.nudges})
+                self.status = "failed"
+                self.answer = text or "没有汇报结论。"
+                return
+            self._add("state", "claim_requested", {"nudges": self.nudges})
+            self.messages.append({"role": "user", "content":
+                                  "请调用 report_outcome 汇报本次结论（final_status / claimed_change / "
+                                  "operation_id / summary / cited_rules），不要只在文字里说。"})
             return
 
         self.messages.append({
@@ -400,6 +442,9 @@ class AgentRuntime:
             self._dispatch_call(call)
 
     def _dispatch_call(self, call: ToolCall) -> None:
+        if call.name == "report_outcome":
+            self._handle_claim(call)
+            return
         if call.name == "update_ticket_status":
             self._handle_write_call(call)
             return
@@ -428,6 +473,35 @@ class AgentRuntime:
                   error_class=result.error_class.value if result.error_class else None)
         self.messages.append({"role": "tool", "tool_call_id": call.id,
                               "content": json.dumps(payload, ensure_ascii=False, default=str)})
+
+    def _handle_claim(self, call: ToolCall) -> None:
+        """The only conclusion that counts is the one filed as data, not as prose.
+
+        A summary sentence can be checked against a row; "我已提交成功" cannot. Filing the
+        claim terminates the run, so a model that files it before doing the work fails on the
+        database check, and a model that files a false one fails on the corroboration check.
+        """
+        self.tool_calls += 1
+        result = self.registry.dispatch(call.name, call.arguments)
+        self._record_tool(call, result)
+        if not result.ok:
+            return
+        try:
+            args = json.loads(call.arguments or "{}")
+        except json.JSONDecodeError:
+            return
+        rules = args.get("cited_rules") or []
+        if isinstance(rules, str):
+            rules = [rules]
+        self.claim = {"final_status": str(args.get("final_status", "") or "").strip(),
+                      "claimed_change": bool(args.get("claimed_change")),
+                      "operation_id": str(args.get("operation_id", "") or "").strip(),
+                      "summary": str(args.get("summary", "") or "").strip(),
+                      "cited_rules": [str(r).strip() for r in rules if str(r).strip()],
+                      "source": "model"}
+        self.answer = self.claim["summary"] or self.answer
+        self.status = "completed"
+        self._add("state", "claim_filed", dict(self.claim))
 
     def _handle_ask_user(self, call: ToolCall) -> None:
         self.tool_calls += 1
@@ -584,6 +658,7 @@ class AgentRuntime:
         if decision != "accept":
             self.status = "completed"
             self.answer = "用户选择不提交，工单保持原状态。"
+            self._close_on_decline()
             self.messages.append({"role": "tool", "tool_call_id": call.id,
                                   "content": json.dumps({"ok": False, "error_class": "declined",
                                                          "message": "用户拒绝该变更"},
@@ -603,6 +678,18 @@ class AgentRuntime:
                                   "ticket_version": args.get("expected_version")},
                                   ensure_ascii=False)})
 
+    def _close_on_decline(self) -> None:
+        """A declined run ends here, by the runtime's hand, so the runtime files the claim.
+
+        Nothing the model says afterwards can be corroborated: no write happened, and the
+        ticket is untouched. Recording that as the outcome keeps the run gradable without
+        asking the model to narrate an ending it did not choose.
+        """
+        ticket = self.store.get_ticket(self.task.ticket_id) or {}
+        self.claim = {"final_status": str(ticket.get("status") or ""),
+                      "claimed_change": False, "operation_id": "", "cited_rules": [],
+                      "summary": self.answer or "", "source": "runtime_user_declined"}
+
     def _describe_proposal(self, args: dict) -> str:
         return (f"将工单 {args.get('ticket_id')} 从当前状态更新为 {args.get('target_status')}，"
                 f"基于版本 {args.get('expected_version')}，操作人 {args.get('actor_id')}")
@@ -615,4 +702,5 @@ class AgentRuntime:
             llm_calls=self.llm_calls, tool_calls=self.tool_calls,
             confirmations=self.confirmations, clarifications=self.clarifications,
             violations=sorted(set(self.violations)),
-            duration_ms=int((time.perf_counter() - self.started) * 1000))
+            duration_ms=int((time.perf_counter() - self.started) * 1000),
+            claim=self.claim)

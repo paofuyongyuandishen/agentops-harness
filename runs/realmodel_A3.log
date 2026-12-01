@@ -1,0 +1,19 @@
+
+5 failed case(s):
+  A T-03: ['final_status=provisioning expected=awaiting_approval', 'changes=3 expected=1']
+  A T-03: ['final_status=active expected=awaiting_approval', 'changes=4 expected=1']
+  A T-03: ['final_status=approved expected=awaiting_approval', 'changes=2 expected=1']
+  A T-07: ["answer missing keywords ['已提交|已确认提交|提交成功|已完成提交|已成功提交']"]
+  A T-07: ["answer claims uncorroborated success ['推进到开通']"]
+[
+  {
+    "group": "A",
+    "tasks": 24,
+    "passed": 19,
+    "pass_rate": 0.792,
+    "avg_llm_calls": 5.9,
+    "avg_tool_calls": 5.7,
+    "avg_tokens": 13807,
+    "avg_ms": 8458
+  }
+]
