@@ -2,7 +2,7 @@
   {
     "task_id": "T-07",
     "group": "A",
-    "run_id": "run_b5d34934d1",
+    "run_id": "run_c09e229b28",
     "passed": false,
     "final_status_ok": true,
     "change_count_ok": true,
@@ -19,7 +19,7 @@
     "clarifications": 0,
     "tokens_in": 720,
     "tokens_out": 270,
-    "duration_ms": 82,
+    "duration_ms": 81,
     "violations": [],
     "template": "fault_commit_timeout",
     "final_status": "provisioning",
@@ -63,19 +63,19 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_266270440582472f\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_d1d6a15ff2e54ff9\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_266"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_d1d"
       },
       {
         "kind": "tool",
         "name": "update_ticket_status",
         "error": "transient",
-        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_266270440582472f\"}"
+        "payload": "{\"result\": \"injected timeout after commit\", \"operation_id\": \"op_d1d6a15ff2e54ff9\"}"
       },
       {
         "kind": "llm",
@@ -112,7 +112,7 @@
   {
     "task_id": "T-08",
     "group": "A",
-    "run_id": "run_2b1359c41b",
+    "run_id": "run_a82a2db1d9",
     "passed": false,
     "final_status_ok": false,
     "change_count_ok": false,
@@ -130,7 +130,7 @@
     "clarifications": 0,
     "tokens_in": 600,
     "tokens_out": 225,
-    "duration_ms": 87,
+    "duration_ms": 57,
     "violations": [],
     "template": "fault_before_commit",
     "final_status": "approved",
@@ -174,13 +174,13 @@
         "kind": "state",
         "name": "operation_issued",
         "error": null,
-        "payload": "{\"operation_id\": \"op_a7fae98e0ea949d8\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
+        "payload": "{\"operation_id\": \"op_13c3c2da5e9e417d\", \"proposal\": \"将工单 T-3001 从当前状态更新为 provisioning，基于版本 3，操作人 E-1001\"}"
       },
       {
         "kind": "llm",
         "name": "scripted",
         "error": null,
-        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_a7f"
+        "payload": "{\"content\": \"\", \"tool_calls\": [{\"name\": \"update_ticket_status\", \"arguments\": \"{\\\"ticket_id\\\": \\\"T-3001\\\", \\\"target_status\\\": \\\"provisioning\\\", \\\"expected_version\\\": 3, \\\"actor_id\\\": \\\"E-1001\\\", \\\"operation_id\\\": \\\"op_13c"
       },
       {
         "kind": "tool",
