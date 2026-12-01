@@ -30,4 +30,8 @@ def test_scripted_baseline_is_byte_identical_across_runs(tmp_path):
     assert first == second
     # and it is still a real baseline: every task passes and the trace is recorded
     assert all(r["passed"] for r in rows)
+    # one id per task, not one id reused: a shared run id would make the database rows
+    # of different tasks indistinguishable in the trace view
+    ids = [r["run_id"] for r in rows]
+    assert len(set(ids)) == len(ids)
     assert any(s["name"] == "operation_issued" for r in rows for s in r["trace"])

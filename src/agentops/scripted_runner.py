@@ -93,6 +93,7 @@ def run_scripted_set(tasks_path, scripts_path, group="A", db_path=None, out_dir=
         # Deterministic ids: this run's results file is committed as the M1 baseline. With
         # random ids every execution rewrote 90 lines of JSON and buried real diffs.
         runtime = AgentRuntime(store, client, task, group=group, budget=Budget(),
+                               run_id="run_det_" + task.task_id.replace("-", ""),
                                deterministic_ids=True)
         attach_issued_hook(runtime, client)
         outcome = runtime.run()
