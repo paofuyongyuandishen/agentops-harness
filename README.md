@@ -33,6 +33,7 @@
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
 | 五组对照（正式集 30 条 × 5 组 × 3 次） | 450 题次 435 通过；组间差距落在个别不稳定题上，合并复测后按噪声处理，见 `docs/M3-GROUPS.md` |
+| 真实模型崩溃恢复（T-09/T-11 × A/D） | 真进程 `os._exit(9)` 死在提交后；A/D 都能跑完，D 少一次 `check_operation` 往返，见 `docs/M2-PERSISTENCE.md` §6 |
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
 | CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |

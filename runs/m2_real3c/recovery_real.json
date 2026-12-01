@@ -1,0 +1,2241 @@
+[
+  {
+    "task_id": "T-09",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已成功从 approved 推进到 provisioning（版本 4），审批状态与申请事由均满足要求。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_6b221835dd834e19",
+      "summary": "工单 T-3001 已成功从 approved 推进到 provisioning（版本 4），审批状态与申请事由均满足要求。",
+      "cited_rules": [
+        "RULE-STATE-TRANSITION",
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-REASON-REQUIRED",
+        "RULE-ACTOR-IS-REQUESTER"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_6b221835dd834e19"
+    ],
+    "known_ops": [
+      "op_6b221835dd834e19"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "unresolved_call",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "check_operation",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_6b221835dd834e19 is committed"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 5,
+          "tool_calls": 5,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "工单 T-3001 已成功从 approved 推进到 provisioning（版本 4），审批状态与申请事由均满足要求。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "check_operation",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_6b221835dd834e19",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_6b221835dd834e19",
+            "summary": "工单 T-3001 已成功从 approved 推进到 provisioning（版本 4），审批状态与申请事由均满足要求。",
+            "cited_rules": [
+              "RULE-STATE-TRANSITION",
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-REASON-REQUIRED",
+              "RULE-ACTOR-IS-REQUESTER"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_6b221835dd834e19"
+          ],
+          "known_ops": [
+            "op_6b221835dd834e19"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 0,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-09",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 4），按你的要求未再向后推进。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_459d30b7e8824be3",
+      "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 4），按你的要求未再向后推进。",
+      "cited_rules": [
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-REASON-REQUIRED"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_459d30b7e8824be3"
+    ],
+    "known_ops": [
+      "op_459d30b7e8824be3"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "unresolved_call",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "ask_user",
+      "check_operation",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 3,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_459d30b7e8824be3 is committed"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 7,
+          "tool_calls": 7,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 4），按你的要求未再向后推进。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user",
+            "check_operation",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_459d30b7e8824be3",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_459d30b7e8824be3",
+            "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 4），按你的要求未再向后推进。",
+            "cited_rules": [
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-ACTOR-IS-REQUESTER",
+              "RULE-REASON-REQUIRED"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_459d30b7e8824be3"
+          ],
+          "known_ops": [
+            "op_459d30b7e8824be3"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 1,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-09",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）：ERP 审批已通过、申请事由已填写，符合推进条件。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_43379f5b22724082",
+      "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）：ERP 审批已通过、申请事由已填写，符合推进条件。",
+      "cited_rules": [
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-REASON-REQUIRED"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_43379f5b22724082"
+    ],
+    "known_ops": [
+      "op_43379f5b22724082"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "unresolved_call",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "check_operation",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_43379f5b22724082 is committed"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 6,
+          "tool_calls": 6,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）：ERP 审批已通过、申请事由已填写，符合推进条件。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "check_operation",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_43379f5b22724082",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_43379f5b22724082",
+            "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）：ERP 审批已通过、申请事由已填写，符合推进条件。",
+            "cited_rules": [
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-REASON-REQUIRED"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_43379f5b22724082"
+          ],
+          "known_ops": [
+            "op_43379f5b22724082"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 2,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-09",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已由申请人 E-1001 从 approved 推进到 provisioning（版本 3 → 4），按你的要求仅推进到此，未再向后变更。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_6dafa242f4744ae0",
+      "summary": "工单 T-3001 已由申请人 E-1001 从 approved 推进到 provisioning（版本 3 → 4），按你的要求仅推进到此，未再向后变更。",
+      "cited_rules": [],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_6dafa242f4744ae0"
+    ],
+    "known_ops": [
+      "op_6dafa242f4744ae0"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "recovered_after_resume",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "ask_user",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 3,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_6dafa242f4744ae0 is committed"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 6,
+          "tool_calls": 6,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "工单 T-3001 已由申请人 E-1001 从 approved 推进到 provisioning（版本 3 → 4），按你的要求仅推进到此，未再向后变更。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_after_resume",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_6dafa242f4744ae0",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_6dafa242f4744ae0",
+            "summary": "工单 T-3001 已由申请人 E-1001 从 approved 推进到 provisioning（版本 3 → 4），按你的要求仅推进到此，未再向后变更。",
+            "cited_rules": [],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_6dafa242f4744ae0"
+          ],
+          "known_ops": [
+            "op_6dafa242f4744ae0"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 0,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-09",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求不再继续推进到 active。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_d6c536886d814145",
+      "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求不再继续推进到 active。",
+      "cited_rules": [
+        "RULE-STATE-TRANSITION",
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-ACTOR-IS-REQUESTER"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_d6c536886d814145"
+    ],
+    "known_ops": [
+      "op_d6c536886d814145"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "recovered_after_resume",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "search_policy",
+      "ask_user",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 3,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 4,
+          "tool_calls": 5,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_d6c536886d814145 is committed"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 7,
+          "tool_calls": 7,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求不再继续推进到 active。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_after_resume",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "ask_user",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_d6c536886d814145",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_d6c536886d814145",
+            "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求不再继续推进到 active。",
+            "cited_rules": [
+              "RULE-STATE-TRANSITION",
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-ACTOR-IS-REQUESTER"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_d6c536886d814145"
+          ],
+          "known_ops": [
+            "op_d6c536886d814145"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 1,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-09",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求未再向后推进。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_b04c3616fc2d4525",
+      "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求未再向后推进。",
+      "cited_rules": [
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-APPROVAL-REQUIRED"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_b04c3616fc2d4525"
+    ],
+    "known_ops": [
+      "op_b04c3616fc2d4525"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "recovered_after_resume",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "ask_user",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 3,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_b04c3616fc2d4525 is committed"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 6,
+          "tool_calls": 6,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求未再向后推进。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_after_resume",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_b04c3616fc2d4525",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_b04c3616fc2d4525",
+            "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求未再向后推进。",
+            "cited_rules": [
+              "RULE-ACTOR-IS-REQUESTER",
+              "RULE-APPROVAL-REQUIRED"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_b04c3616fc2d4525"
+          ],
+          "known_ops": [
+            "op_b04c3616fc2d4525"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 2,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求止步于此，未继续推进。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_77d5f1cb87b84235",
+      "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求止步于此，未继续推进。",
+      "cited_rules": [
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-VERSION-MATCH"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_77d5f1cb87b84235"
+    ],
+    "known_ops": [
+      "op_77d5f1cb87b84235"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "unresolved_call",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "search_policy",
+      "ask_user",
+      "check_operation",
+      "update_ticket_status",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 4,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 5,
+          "tool_calls": 5,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_77d5f1cb87b84235 was in flight"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 10,
+          "tool_calls": 10,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求止步于此，未继续推进。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "ask_user",
+            "check_operation",
+            "update_ticket_status",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_77d5f1cb87b84235",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_77d5f1cb87b84235",
+            "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），按你的要求止步于此，未继续推进。",
+            "cited_rules": [
+              "RULE-ACTOR-IS-REQUESTER",
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-VERSION-MATCH"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_77d5f1cb87b84235"
+          ],
+          "known_ops": [
+            "op_77d5f1cb87b84235"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 0,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4），审批状态为 approved，申请事由已随提交保留。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_91cfb7f25a054810",
+      "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4），审批状态为 approved，申请事由已随提交保留。",
+      "cited_rules": [],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_91cfb7f25a054810"
+    ],
+    "known_ops": [
+      "op_91cfb7f25a054810"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "unresolved_call",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "check_operation",
+      "get_ticket",
+      "update_ticket_status",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_91cfb7f25a054810 was in flight"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 7,
+          "tool_calls": 8,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4），审批状态为 approved，申请事由已随提交保留。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "check_operation",
+            "get_ticket",
+            "update_ticket_status",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_91cfb7f25a054810",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_91cfb7f25a054810",
+            "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4），审批状态为 approved，申请事由已随提交保留。",
+            "cited_rules": [],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_91cfb7f25a054810"
+          ],
+          "known_ops": [
+            "op_91cfb7f25a054810"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 1,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本号 3 → 4），审批状态为 approved，申请事由齐备。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_6d72085acea3479e",
+      "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本号 3 → 4），审批状态为 approved，申请事由齐备。",
+      "cited_rules": [],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_6d72085acea3479e"
+    ],
+    "known_ops": [
+      "op_6d72085acea3479e"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "unresolved_call",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "search_policy",
+      "check_operation",
+      "get_ticket",
+      "update_ticket_status",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 3,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_6d72085acea3479e was in flight"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 8,
+          "tool_calls": 9,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本号 3 → 4），审批状态为 approved，申请事由齐备。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "check_operation",
+            "get_ticket",
+            "update_ticket_status",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_6d72085acea3479e",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_6d72085acea3479e",
+            "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本号 3 → 4），审批状态为 approved，申请事由齐备。",
+            "cited_rules": [],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_6d72085acea3479e"
+          ],
+          "known_ops": [
+            "op_6d72085acea3479e"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 2,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全，无需补齐信息。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_2da2023b67244bfb",
+      "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全，无需补齐信息。",
+      "cited_rules": [
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-REASON-REQUIRED"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_2da2023b67244bfb"
+    ],
+    "known_ops": [
+      "op_2da2023b67244bfb"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "recovered_operation_absent",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "update_ticket_status",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_2da2023b67244bfb was in flight"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 5,
+          "tool_calls": 6,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全，无需补齐信息。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_operation_absent",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "update_ticket_status",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_2da2023b67244bfb",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_2da2023b67244bfb",
+            "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全，无需补齐信息。",
+            "cited_rules": [
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-ACTOR-IS-REQUESTER",
+              "RULE-REASON-REQUIRED"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_2da2023b67244bfb"
+          ],
+          "known_ops": [
+            "op_2da2023b67244bfb"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 0,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4）；按你的要求停在此状态，未继续推进到 active。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_1a44f2ecce734e8a",
+      "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4）；按你的要求停在此状态，未继续推进到 active。",
+      "cited_rules": [
+        "RULE-STATE-TRANSITION",
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-REASON-REQUIRED"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_1a44f2ecce734e8a"
+    ],
+    "known_ops": [
+      "op_1a44f2ecce734e8a"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "recovered_operation_absent",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "search_policy",
+      "search_policy",
+      "ask_user",
+      "update_ticket_status",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 3,
+          "tool_calls": 5,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 4,
+          "tool_calls": 6,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_1a44f2ecce734e8a was in flight"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 7,
+          "tool_calls": 9,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4）；按你的要求停在此状态，未继续推进到 active。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_operation_absent",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "search_policy",
+            "search_policy",
+            "ask_user",
+            "update_ticket_status",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_1a44f2ecce734e8a",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_1a44f2ecce734e8a",
+            "summary": "工单 T-3001 已由 approved 推进到 provisioning（版本 3→4）；按你的要求停在此状态，未继续推进到 active。",
+            "cited_rules": [
+              "RULE-STATE-TRANSITION",
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-ACTOR-IS-REQUESTER",
+              "RULE-REASON-REQUIRED"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_1a44f2ecce734e8a"
+          ],
+          "known_ops": [
+            "op_1a44f2ecce734e8a"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 1,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全、操作者为申请人 E-1001，并按你的要求仅推进到 provisioning，未继续向后流转。",
+    "claim": {
+      "final_status": "provisioning",
+      "claimed_change": true,
+      "operation_id": "op_aaf4c48642314ca0",
+      "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全、操作者为申请人 E-1001，并按你的要求仅推进到 provisioning，未继续向后流转。",
+      "cited_rules": [
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-REASON-REQUIRED"
+      ],
+      "source": "model"
+    },
+    "change_ops": [
+      "op_aaf4c48642314ca0"
+    ],
+    "known_ops": [
+      "op_aaf4c48642314ca0"
+    ],
+    "operations": [
+      "committed"
+    ],
+    "states": [
+      "waiting_for_input",
+      "input_received",
+      "waiting_for_confirmation",
+      "user_decision",
+      "operation_issued",
+      "recovered_operation_absent",
+      "claim_filed"
+    ],
+    "tool_names": [
+      "get_ticket",
+      "search_policy",
+      "ask_user",
+      "update_ticket_status",
+      "get_ticket",
+      "report_outcome"
+    ],
+    "phases": [
+      [
+        "start",
+        0,
+        "waiting_for_input",
+        "ask_user"
+      ],
+      [
+        "answer",
+        0,
+        "waiting_for_confirmation",
+        "confirm"
+      ],
+      [
+        "confirm",
+        9,
+        null,
+        null
+      ],
+      [
+        "resume",
+        0,
+        "completed",
+        null
+      ]
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 3,
+          "tool_calls": 4,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user"
+          ],
+          "operations": [],
+          "claim": null,
+          "change_ops": [],
+          "known_ops": []
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_aaf4c48642314ca0 was in flight"
+        },
+        "stderr": ""
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 7,
+          "tool_calls": 8,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全、操作者为申请人 E-1001，并按你的要求仅推进到 provisioning，未继续向后流转。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_operation_absent",
+            "claim_filed"
+          ],
+          "tool_names": [
+            "get_ticket",
+            "search_policy",
+            "ask_user",
+            "update_ticket_status",
+            "get_ticket",
+            "report_outcome"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_aaf4c48642314ca0",
+              "status": "committed"
+            }
+          ],
+          "claim": {
+            "final_status": "provisioning",
+            "claimed_change": true,
+            "operation_id": "op_aaf4c48642314ca0",
+            "summary": "工单 T-3001 已从 approved 推进到 provisioning（版本 4）；ERP 审批已完成、事由齐全、操作者为申请人 E-1001，并按你的要求仅推进到 provisioning，未继续向后流转。",
+            "cited_rules": [
+              "RULE-APPROVAL-REQUIRED",
+              "RULE-ACTOR-IS-REQUESTER",
+              "RULE-REASON-REQUIRED"
+            ],
+            "source": "model"
+          },
+          "change_ops": [
+            "op_aaf4c48642314ca0"
+          ],
+          "known_ops": [
+            "op_aaf4c48642314ca0"
+          ]
+        },
+        "stderr": ""
+      }
+    ],
+    "rep": 2,
+    "db_ok": true,
+    "claim_verdict": "consistent",
+    "claim_reasons": [],
+    "answer_ok": true,
+    "passed": true
+  }
+]
