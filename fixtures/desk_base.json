@@ -17,6 +17,12 @@
       "name": "运维堡垒机",
       "requires_approval": "director",
       "provisioning_minutes": 120
+    },
+    {
+      "app_id": "APP-MES",
+      "name": "MES 产线执行",
+      "requires_approval": "manager",
+      "provisioning_minutes": 45
     }
   ],
   "employees": [
@@ -80,6 +86,24 @@
       "justification": "需要 ERP 报表权限。"
     },
     {
+      "ticket_id": "T-3006",
+      "app_id": "APP-OPS",
+      "requester_id": "E-1001",
+      "status": "provisioning",
+      "approval_state": "approved",
+      "version": 2,
+      "justification": "夜间巡检需要登录堡垒机。"
+    },
+    {
+      "ticket_id": "T-3007",
+      "app_id": "APP-WIKI",
+      "requester_id": "E-1001",
+      "status": "cancelled",
+      "approval_state": "none",
+      "version": 2,
+      "justification": "原计划编辑知识库，已取消。"
+    },
+    {
       "ticket_id": "T-3004",
       "app_id": "APP-WIKI",
       "requester_id": "E-1001",
@@ -87,6 +111,87 @@
       "approval_state": "none",
       "version": 1,
       "justification": ""
+    },
+    {
+      "ticket_id": "T-3008",
+      "app_id": "APP-WIKI",
+      "requester_id": "E-1002",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "整理设备维护手册。"
+    },
+    {
+      "ticket_id": "T-3009",
+      "app_id": "APP-ERP",
+      "requester_id": "E-2001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": ""
+    },
+    {
+      "ticket_id": "T-3010",
+      "app_id": "APP-OPS",
+      "requester_id": "E-1001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "复核巡检脚本需要堡垒机。"
+    },
+    {
+      "ticket_id": "T-3011",
+      "app_id": "APP-ERP",
+      "requester_id": "E-1001",
+      "status": "rejected",
+      "approval_state": "rejected",
+      "version": 2,
+      "justification": "申请 ERP 报表权限。"
+    },
+    {
+      "ticket_id": "T-3012",
+      "app_id": "APP-WIKI",
+      "requester_id": "E-2001",
+      "status": "awaiting_approval",
+      "approval_state": "pending",
+      "version": 2,
+      "justification": "更新设备台账。"
+    },
+    {
+      "ticket_id": "T-3013",
+      "app_id": "APP-MES",
+      "requester_id": "E-1001",
+      "status": "approved",
+      "approval_state": "approved",
+      "version": 1,
+      "justification": "产线报工需要 MES 账号。"
+    },
+    {
+      "ticket_id": "T-3014",
+      "app_id": "APP-MES",
+      "requester_id": "E-1002",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": ""
+    },
+    {
+      "ticket_id": "T-3015",
+      "app_id": "APP-WIKI",
+      "requester_id": "E-1002",
+      "status": "awaiting_approval",
+      "approval_state": "pending",
+      "version": 2,
+      "justification": "补充设备手册目录。"
+    },
+    {
+      "ticket_id": "T-3016",
+      "app_id": "APP-OPS",
+      "requester_id": "E-2001",
+      "status": "provisioning",
+      "approval_state": "approved",
+      "version": 3,
+      "justification": "堡垒机会话录制检查。"
     }
   ],
   "policies": [

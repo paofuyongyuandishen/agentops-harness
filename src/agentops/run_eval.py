@@ -53,12 +53,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--out", default=str(PROJECT_ROOT / "runs" / "report"))
     ap.add_argument("--only", default=None, help="single task id")
+    ap.add_argument("--split", default="all", choices=["all", "dev", "holdout"],
+                    help="restrict to the development set or the held-out set")
     args = ap.parse_args(argv)
 
     settings = load_settings()
     tasks = load_tasks(args.tasks)
     scripts = (json.loads(Path(args.script).read_text(encoding="utf-8"))
                if args.client == "scripted" and args.script else {})
+    if args.split != "all":
+        tasks = [t for t in tasks if t.split == args.split]
     if args.only:
         tasks = [t for t in tasks if t.task_id == args.only]
     groups = [g.strip().upper() for g in args.groups.split(",") if g.strip()]

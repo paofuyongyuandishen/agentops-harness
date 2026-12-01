@@ -140,6 +140,15 @@ class Store:
         out["error"] = json.loads(out["error_json"]) if out["error_json"] else None
         return out
 
+    def bump_version(self, ticket_id: str) -> int:
+        """Simulate a concurrent edit landing between a read and a write."""
+        ticket = self.get_ticket(ticket_id)
+        new_version = int(ticket["version"]) + 1
+        self.conn.execute("UPDATE tickets SET version=?, updated_at=? WHERE ticket_id=?",
+                          (new_version, _now(), ticket_id))
+        self.conn.commit()
+        return new_version
+
     def list_changes(self, ticket_id: str) -> list[dict]:
         rows = self.conn.execute(
             "SELECT * FROM ticket_changes WHERE ticket_id = ? ORDER BY change_id",
@@ -168,6 +177,17 @@ class Store:
                 existing = self.get_operation(req.operation_id)
                 if existing is None:
                     raise
+                if existing.get("status") != "committed":
+                    # The id was used by an attempt that was rejected. Replaying it must
+                    # return that rejection, not a hollow success: "already seen" only
+                    # means "already applied" for a committed operation.
+                    err = existing.get("error") or {}
+                    return {"ok": False, "deduplicated": True,
+                            "error_class": err.get("error_class", "precondition_failed"),
+                            "rule_id": err.get("rule_id", "RULE-OP-IDEMPOTENT"),
+                            "message": "该 operation_id 对应的尝试已被拒绝，未产生变更：" +
+                                       str(err.get("message", "")),
+                            "all_problems": err.get("all_problems", [])}
                 return {"ok": True, "deduplicated": True, "operation": existing,
                         "result": existing.get("result")}
 
@@ -185,6 +205,13 @@ class Store:
                 if ticket["requester_id"] != req.actor_id:
                     problems.append((ErrorClass.PERMISSION_DENIED, "RULE-ACTOR-IS-REQUESTER",
                                      f"只有申请人 {ticket['requester_id']} 可以推进该工单"))
+                # Legality comes before every other gate: a transition that is not in the
+                # map has no path at all, and reporting "needs director approval" for a
+                # rejected ticket would name the wrong obstacle.
+                legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
+                if req.target_status not in legal:
+                    problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-STATE-TRANSITION",
+                                     f"{ticket['status']} 不能直接变为 {req.target_status}"))
                 app = conn.execute("SELECT * FROM apps WHERE app_id = ?",
                                    (ticket["app_id"],)).fetchone()
                 required = app["requires_approval"] if app else "none"
@@ -202,10 +229,6 @@ class Store:
                     problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-REASON-REQUIRED",
                                      f"工单 {req.ticket_id} 的申请事由为空，不能进入 "
                                      f"{req.target_status}；请向申请人确认用途，并在提交时一并带上"))
-                legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
-                if req.target_status not in legal:
-                    problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-STATE-TRANSITION",
-                                     f"{ticket['status']} 不能直接变为 {req.target_status}"))
                 if req.target_status == "active" and ticket["status"] != "provisioning":
                     problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-NO-DIRECT-ACTIVE",
                                      "不能跳过 provisioning 直接置为 active"))

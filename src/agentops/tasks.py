@@ -10,7 +10,8 @@ from typing import Any
 @dataclass
 class Fault:
     tool: str
-    mode: str          # commit_then_timeout | fail_before_commit | read_transient
+    mode: str          # commit_then_timeout | fail_before_commit | crash_* |
+                       # read_transient | bump_version
     at_call: int = 1
 
     @classmethod
@@ -52,6 +53,13 @@ class TaskSpec:
     faults: list[Fault] = field(default_factory=list)
     expected: Expected = field(default_factory=Expected)
     split: str = "dev"                # dev | holdout
+    # For tasks whose point is a refusal: the transition the user actually asked for, and
+    # therefore the one the server must reject. Without it a blocked task only says "the
+    # ticket did not move", which any refusal satisfies -- including the wrong one.
+    attempt_status: str = ""
+    # Fields a group-B gate must check before advancing. Empty means "derive from
+    # user_answers", which is what a missing_info task is about.
+    required_fields: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict) -> "TaskSpec":
@@ -62,7 +70,9 @@ class TaskSpec:
                    confirmation=d.get("confirmation", "accept"),
                    faults=[Fault.from_dict(f) for f in d.get("faults", [])],
                    expected=Expected.from_dict(d.get("expected")),
-                   split=d.get("split", "dev"))
+                   split=d.get("split", "dev"),
+                   attempt_status=d.get("attempt_status", ""),
+                   required_fields=list(d.get("required_fields", [])))
 
 
 def load_tasks(path: str | Path) -> list[TaskSpec]:

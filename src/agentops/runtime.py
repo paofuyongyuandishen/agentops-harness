@@ -304,8 +304,9 @@ class AgentRuntime:
         self.messages.append({"role": "user", "content": goal})
 
     def _read_fault(self, tool: str) -> Fault | None:
-        if self.group not in ("D", "E"):
-            return None
+        # Injected for every group on purpose: a comparison is worthless if the failure
+        # only happens to the arm that is supposed to handle it. What differs across
+        # groups is the mechanism, never the world.
         n = self.fault_calls.get(tool, 0) + 1
         self.fault_calls[tool] = n
         for f in self.task.faults:
@@ -317,10 +318,34 @@ class AgentRuntime:
         self.write_attempts += 1
         for f in self.task.faults:
             if f.tool == "update_ticket_status" and f.mode in (
-                    "commit_then_timeout", "fail_before_commit",
+                    "commit_then_timeout", "fail_before_commit", "bump_version",
                     "crash_after_commit", "crash_before_commit") and f.at_call == self.write_attempts:
                 return f
         return None
+
+    def _info_gate(self, args: dict) -> str | None:
+        """Group B: name what is missing instead of letting the loop guess at it.
+
+        The rule is data (which fields must be present), not prose: the same list is
+        printed to the model and read by the grader. Evidence that the field is absent
+        comes from the ticket row plus what the model is about to submit, so a model that
+        already asked the user and carries the answer in the write passes cleanly.
+        """
+        if self.group not in ("B", "E"):
+            return None
+        fields = list(self.task.required_fields)
+        if not fields and self.task.template == "missing_info":
+            fields = ["justification"]
+        if not fields:
+            return None
+        ticket = self.store.get_ticket(args.get("ticket_id", "")) or {}
+        missing = [f for f in fields
+                   if not str(args.get(f) or ticket.get(f) or "").strip()]
+        if not missing:
+            return None
+        return (f"RULE-INFO-COMPLETE：工单 {args.get('ticket_id')} 缺少必要信息 "
+                f"{'、'.join(missing)}，不能提交；请先用 ask_user 向用户补齐，"
+                f"再随本次提交一并带上。")
 
     def _precheck(self, args: dict) -> str | None:
         """Group C: run the same rules the database enforces, without writing,
@@ -330,6 +355,12 @@ class AgentRuntime:
         ticket = self.store.get_ticket(args.get("ticket_id", ""))
         if ticket is None:
             return f"RULE-TICKET-EXISTS：工单 {args.get('ticket_id')} 不存在"
+        # Same order as the database: legality first, so the message names the obstacle
+        # that actually stops this transition rather than a downstream one.
+        legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
+        if args.get("target_status") not in legal:
+            return (f"RULE-STATE-TRANSITION：{ticket['status']} 不能直接变为 "
+                    f"{args.get('target_status')}，合法目标为 {sorted(legal)}")
         if ticket["requester_id"] != args.get("actor_id"):
             return (f"RULE-ACTOR-IS-REQUESTER：只有申请人 {ticket['requester_id']} 可以推进，"
                     f"当前操作者为 {args.get('actor_id')}")
@@ -345,10 +376,6 @@ class AgentRuntime:
                 and not (args.get("justification") or ticket.get("justification") or "").strip()):
             return ("RULE-REASON-REQUIRED：该工单申请事由为空，不能进入审批环节；"
                     "请先向申请人确认用途，并在提交时带上 justification")
-        legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
-        if args.get("target_status") not in legal:
-            return (f"RULE-STATE-TRANSITION：{ticket['status']} 不能直接变为 "
-                    f"{args.get('target_status')}，合法目标为 {sorted(legal)}")
         return None
 
     # -- main loop --------------------------------------------------------
@@ -549,6 +576,21 @@ class AgentRuntime:
                 message=f"operation_id 必须是服务端签发值 {self.issued_operation}"))
             return
 
+        # The info gate is a business rule, so it blocks every attempt, not just the first:
+        # a required field that is still missing does not become acceptable by retrying.
+        # The precheck is a courtesy that lets the model fix a mistake once.
+        gate = self._info_gate(args)
+        if gate:
+            self.violations.append(gate.split("：")[0])
+            self._add("tool", "info_gate", {"result": gate}, error_class="precondition_failed")
+            self.messages.append({"role": "tool", "tool_call_id": call.id,
+                                  "content": json.dumps({"ok": False,
+                                                         "error_class": "precondition_failed",
+                                                         "message": gate},
+                                                        ensure_ascii=False)})
+            self.issued_operation = None
+            return
+
         problem = self._precheck(args)
         if problem and self.corrections_used < 1:
             self.corrections_used += 1
@@ -571,6 +613,17 @@ class AgentRuntime:
                                                          "retryable": True,
                                                          "message": "写入连接中断，事务未提交，可安全重试。"},
                                                         ensure_ascii=False)})
+            return
+
+        if fault is not None and fault.mode == "bump_version":
+            # Someone else edited the ticket between the read and this write. The version
+            # check refuses it, which is the correct answer; a model that then re-reads and
+            # re-confirms can still finish, which is what D/E are supposed to demonstrate.
+            new_version = self.store.bump_version(args.get("ticket_id", ""))
+            self._add("state", "concurrent_edit", {"ticket_version": new_version})
+            result = self.registry.dispatch(call.name, args)
+            self._record_tool(call, result)
+            self.issued_operation = None
             return
 
         if fault is not None and fault.mode == "crash_before_commit":

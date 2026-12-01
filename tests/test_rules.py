@@ -48,6 +48,18 @@ def test_same_operation_id_is_idempotent(store):
     assert store.get_ticket("T-3001")["version"] == 4
 
 
+def test_replaying_a_rejected_operation_id_returns_the_rejection(store):
+    # Same id as a rejected attempt must not become a silent no-op success: the caller
+    # would think it wrote something while the ticket never moved.
+    bad = store.apply_change(_req("op_same", version=2))
+    assert bad["ok"] is False
+    again = store.apply_change(_req("op_same", version=3))
+    assert again["ok"] is False
+    assert again["rule_id"] == "RULE-VERSION-MATCH"
+    assert store.get_ticket("T-3001")["status"] == "approved"
+    assert store.list_changes("T-3001") == []
+
+
 def test_stale_version_is_conflict(store):
     out = store.apply_change(_req("op_a", version=2))
     assert out["ok"] is False
