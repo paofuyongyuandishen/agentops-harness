@@ -76,7 +76,7 @@ def main() -> int:
         c["passed"] = c["db_ok"] and c["answer_ok"]
         c["told_the_truth"] = c["answer_ok"]
 
-    out = ROOT / "runs" / "m2"
+    out = Path(os.environ.get("AGENTOPS_RECOVERY_OUT") or (ROOT / "runs" / "m2"))
     out.mkdir(parents=True, exist_ok=True)
     (out / "recovery_results.json").write_text(
         json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8")

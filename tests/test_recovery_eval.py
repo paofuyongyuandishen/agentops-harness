@@ -10,14 +10,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_recovery_improves_claim_accuracy_without_extra_writes():
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+def test_recovery_improves_claim_accuracy_without_extra_writes(tmp_path):
+    # Write into a temp dir: a test that rewrites a tracked results file turns every
+    # pytest run into a spurious diff, and the diff is full of random operation ids.
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8",
+           "AGENTOPS_RECOVERY_OUT": str(tmp_path)}
     proc = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_recovery.py")],
                           capture_output=True, text=True, encoding="utf-8", env=env,
                           cwd=str(ROOT))
     assert proc.returncode == 0, proc.stderr
-    cases = json.loads((ROOT / "runs" / "m2" / "recovery_results.json")
-                       .read_text(encoding="utf-8"))
+    cases = json.loads((tmp_path / "recovery_results.json").read_text(encoding="utf-8"))
     by = {(c["task_id"], c["group"]): c for c in cases}
 
     for task in ("T-09", "T-11"):
