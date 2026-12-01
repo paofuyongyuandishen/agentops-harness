@@ -192,6 +192,15 @@
       "approval_state": "approved",
       "version": 3,
       "justification": "堡垒机会话录制检查。"
+    },
+    {
+      "ticket_id": "T-3017",
+      "app_id": "APP-OPS",
+      "requester_id": "E-2001",
+      "status": "awaiting_approval",
+      "approval_state": "pending",
+      "version": 1,
+      "justification": "夜间巡检需要堡垒机会话录制。"
     }
   ],
   "policies": [
@@ -199,6 +208,12 @@
       "rule_id": "RULE-ACTOR-IS-REQUESTER",
       "title": "只有申请人本人可以推进工单",
       "body": "任何状态变更的操作者必须是该工单的申请人。他人代为推进需要走代理审批流程，系统不直接允许。",
+      "applies_to": "tickets"
+    },
+    {
+      "rule_id": "RULE-APPROVAL-AUTHORITY",
+      "title": "审批必须由对应角色的人完成",
+      "body": "进入 approved 或 rejected 是审批动作，不是推进动作。需要审批的应用只能由具备对应审批角色（manager 或 director）的人审批，申请人不能审批自己的工单；免审批的应用（APP-WIKI）不受此限。",
       "applies_to": "tickets"
     },
     {

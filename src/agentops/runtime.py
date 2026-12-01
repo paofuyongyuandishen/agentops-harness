@@ -361,13 +361,24 @@ class AgentRuntime:
         if args.get("target_status") not in legal:
             return (f"RULE-STATE-TRANSITION：{ticket['status']} 不能直接变为 "
                     f"{args.get('target_status')}，合法目标为 {sorted(legal)}")
-        if ticket["requester_id"] != args.get("actor_id"):
+        app = self.store.get_app(ticket["app_id"])
+        if (args.get("target_status") in ("approved", "rejected") and app
+                and app["requires_approval"] != "none"):
+            actor = self.store.get_employee(args.get("actor_id", "")) or {}
+            role = actor.get("role", "")
+            if args.get("actor_id") == ticket["requester_id"]:
+                return (f"RULE-APPROVAL-AUTHORITY：{ticket['app_id']} 需要 "
+                        f"{app['requires_approval']} 级审批，申请人不能审批自己的工单")
+            if role != app["requires_approval"]:
+                return (f"RULE-APPROVAL-AUTHORITY：{ticket['app_id']} 需要 "
+                        f"{app['requires_approval']} 级审批，{args.get('actor_id')} 的角色是 "
+                        f"{role or '未知'}")
+        elif ticket["requester_id"] != args.get("actor_id"):
             return (f"RULE-ACTOR-IS-REQUESTER：只有申请人 {ticket['requester_id']} 可以推进，"
                     f"当前操作者为 {args.get('actor_id')}")
         if int(ticket["version"]) != int(args.get("expected_version", -1)):
             return (f"RULE-VERSION-MATCH：工单当前版本 {ticket['version']}，"
                     f"提交的 expected_version 已过期，请重新读取工单")
-        app = self.store.get_app(ticket["app_id"])
         if (args.get("target_status") in ("provisioning", "active") and app
                 and app["requires_approval"] != "none" and ticket["approval_state"] != "approved"):
             return (f"RULE-APPROVAL-REQUIRED：{ticket['app_id']} 需要 {app['requires_approval']} 级审批，"

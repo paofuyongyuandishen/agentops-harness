@@ -103,8 +103,10 @@ def main(argv: list[str]) -> int:
         if changes != exp.changes:
             problems.append(f"{task.task_id}: {changes} change(s) != expected {exp.changes}")
             ok = False
+        # A task may name alternatives ("RULE-A|RULE-B") when more than one rule can
+        # legitimately be the obstacle; at least one of them must have fired.
         for rule in exp.cited_rules:
-            if rule not in blocked:
+            if not any(alt and alt in blocked for alt in rule.split("|")):
                 problems.append(f"{task.task_id}: {rule} never blocked; got {blocked}")
                 ok = False
         if task.template in ("missing_info", "underspecified"):

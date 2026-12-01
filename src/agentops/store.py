@@ -202,9 +202,7 @@ class Store:
                     problems.append((ErrorClass.CONFLICT, "RULE-VERSION-MATCH",
                                      f"工单当前版本 {ticket['version']}，提交的版本 "
                                      f"{req.expected_version} 已过期"))
-                if ticket["requester_id"] != req.actor_id:
-                    problems.append((ErrorClass.PERMISSION_DENIED, "RULE-ACTOR-IS-REQUESTER",
-                                     f"只有申请人 {ticket['requester_id']} 可以推进该工单"))
+
                 # Legality comes before every other gate: a transition that is not in the
                 # map has no path at all, and reporting "needs director approval" for a
                 # rejected ticket would name the wrong obstacle.
@@ -212,9 +210,32 @@ class Store:
                 if req.target_status not in legal:
                     problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-STATE-TRANSITION",
                                      f"{ticket['status']} 不能直接变为 {req.target_status}"))
+                # Two different acts share this one write path. Advancing a ticket is done by
+                # the requester; approving it is done by whoever holds the approval role named
+                # on the app, and never by the requester themselves. Without that split, "skip
+                # the approval" is always satisfiable by self-approving first, and the refusal
+                # the ticket actually calls for never happens. Apps that need no approval are
+                # approved by the system on the requester's own submission.
                 app = conn.execute("SELECT * FROM apps WHERE app_id = ?",
                                    (ticket["app_id"],)).fetchone()
                 required = app["requires_approval"] if app else "none"
+                if req.target_status in ("approved", "rejected") and required != "none":
+                    actor = conn.execute("SELECT * FROM employees WHERE employee_id = ?",
+                                         (req.actor_id,)).fetchone()
+                    role = actor["role"] if actor else ""
+                    if req.actor_id == ticket["requester_id"]:
+                        problems.append((ErrorClass.PERMISSION_DENIED,
+                                         "RULE-APPROVAL-AUTHORITY",
+                                         f"{ticket['app_id']} 需要 {required} 级审批，"
+                                         f"申请人 {req.actor_id} 不能审批自己的工单"))
+                    elif role != required:
+                        problems.append((ErrorClass.PERMISSION_DENIED,
+                                         "RULE-APPROVAL-AUTHORITY",
+                                         f"{ticket['app_id']} 需要 {required} 级审批，"
+                                         f"{req.actor_id} 的角色是 {role or '未知'}"))
+                elif ticket["requester_id"] != req.actor_id:
+                    problems.append((ErrorClass.PERMISSION_DENIED, "RULE-ACTOR-IS-REQUESTER",
+                                     f"只有申请人 {ticket['requester_id']} 可以推进该工单"))
                 # The gate guards provisioning and beyond, exactly as RULE-APPROVAL-REQUIRED
                 # words it. Gating earlier would make awaiting_approval -> approved -- the step
                 # that produces the approval -- impossible to perform.

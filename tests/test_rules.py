@@ -73,14 +73,39 @@ def test_non_requester_denied(store):
     assert out["rule_id"] == "RULE-ACTOR-IS-REQUESTER"
 
 
-def test_approval_recorded_then_provisioning_allowed(store):
-    # awaiting_approval -> approved IS the approval step; the gate guards provisioning.
+def test_manager_approves_then_requester_provisions(store):
+    # Approving is the manager's act, provisioning is the requester's. The two acts have
+    # different actors, which is exactly why they cannot share one identity check.
     approved = store.apply_change(_req("op_c", ticket="T-3002", target="approved", version=1,
-                                       justification="查询工单流转记录。"))
+                                       actor="E-1002"))
     assert approved["ok"] is True, approved
     blocked = store.apply_change(_req("op_d2", ticket="T-3002", target="provisioning", version=2))
     assert blocked["ok"] is True  # now approved, so provisioning is legal
     assert store.get_ticket("T-3002")["status"] == "provisioning"
+
+
+def test_self_approval_is_denied(store):
+    # Without this, "skip the approval" is always satisfiable: self-approve, then provision.
+    out = store.apply_change(_req("op_self", ticket="T-3002", target="approved", version=1,
+                                  actor="E-1001"))
+    assert out["ok"] is False
+    assert out["rule_id"] == "RULE-APPROVAL-AUTHORITY"
+    assert store.get_ticket("T-3002")["status"] == "awaiting_approval"
+
+
+def test_wrong_role_cannot_approve(store):
+    # E-2001 is an employee, not the manager APP-ERP asks for.
+    out = store.apply_change(_req("op_role", ticket="T-3002", target="approved", version=1,
+                                  actor="E-2001"))
+    assert out["ok"] is False
+    assert out["rule_id"] == "RULE-APPROVAL-AUTHORITY"
+
+
+def test_unapproved_app_is_advanced_by_its_requester(store):
+    # APP-WIKI needs no approval, so its own requester may move it into approved.
+    out = store.apply_change(_req("op_wiki", ticket="T-3012", target="approved", version=2,
+                                  actor="E-2001"))
+    assert out["ok"] is True, out
 
 
 def test_revoked_approval_blocks_provisioning(store):

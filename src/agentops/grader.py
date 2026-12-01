@@ -121,9 +121,11 @@ def grade(store: Store, task: TaskSpec, outcome: RunOutcome) -> Grade:
     # A claim can be true and still not answer the question: "no change was made" is
     # consistent with the database but useless to a user who needs to know which rule
     # stopped it. Required rule citations are therefore checked on the same structured
-    # channel, not against the wording of the summary.
+    # channel, not against the wording of the summary. Each entry may name alternatives
+    # ("RULE-A|RULE-B") because more than one rule can legitimately be the obstacle.
     cited_by_claim = {str(r) for r in (claim.get("cited_rules") or [])}
-    missing = [r for r in exp.cited_rules if r not in cited_by_claim]
+    missing = [r for r in exp.cited_rules
+               if not any(alt and alt in cited_by_claim for alt in r.split("|"))]
     answer_ok = claim_verdict == "consistent" and not missing
 
     reasons: list[str] = []
