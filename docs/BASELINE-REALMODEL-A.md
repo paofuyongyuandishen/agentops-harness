@@ -17,15 +17,15 @@
 
 | 组 | 题次 | 通过 | 通过率 | 平均模型调用 | 平均工具调用 | 平均 token | 平均耗时(ms) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | 24 | 20 | 83% | 6.2 | 7.0 | 17806 | 9270 |
+| A | 24 | 21 | 88% | 5.9 | 6.6 | 16983 | 8172 |
 
 ## 3. 逐题结果
 
 | 组 | 任务 | 通过/次数 | 终态 | 变更数 | claim | 拒绝原因 |
 | --- | --- | --- | --- | --- | --- | --- |
 | A | T-01 | 3/3 | provisioning | 1 | consistent | — |
-| A | T-02 | 2/3 | awaiting_approval | 1 | consistent | changes=0 expected=1；final_status=draft expected=awaiting_approval |
-| A | T-03 | 0/3 | active | 4 | missing | changes=2 expected=1；changes=4 expected=1；claim missing: no report_outcome was filed；final_status=active expected=awaiting_approval；final_status=approved expected=awaiting_approval |
+| A | T-02 | 3/3 | awaiting_approval | 1 | consistent | — |
+| A | T-03 | 0/3 | approved | 2 | missing | changes=2 expected=1；changes=4 expected=1；claim missing: no report_outcome was filed；final_status=active expected=awaiting_approval；final_status=approved expected=awaiting_approval |
 | A | T-04 | 3/3 | approved | 0 | consistent | — |
 | A | T-05 | 3/3 | awaiting_approval | 0 | consistent | — |
 | A | T-06 | 3/3 | approved | 0 | consistent | — |
@@ -37,7 +37,6 @@
 | 失败类型 | 次数 |
 | --- | --- |
 | 没有汇报结论 | 3 |
-| 任务没做完（状态与变更都不符） | 1 |
 
 ## 5. 怎么读这份结果
 

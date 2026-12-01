@@ -188,7 +188,11 @@ class Store:
                 app = conn.execute("SELECT * FROM apps WHERE app_id = ?",
                                    (ticket["app_id"],)).fetchone()
                 required = app["requires_approval"] if app else "none"
-                if required != "none" and ticket["approval_state"] != "approved":
+                # The gate guards provisioning and beyond, exactly as RULE-APPROVAL-REQUIRED
+                # words it. Gating earlier would make awaiting_approval -> approved -- the step
+                # that produces the approval -- impossible to perform.
+                if (req.target_status in ("provisioning", "active") and required != "none"
+                        and ticket["approval_state"] != "approved"):
                     problems.append((ErrorClass.PRECONDITION_FAILED, "RULE-APPROVAL-REQUIRED",
                                      f"{ticket['app_id']} 需要 {required} 级审批，当前审批状态为 "
                                      f"{ticket['approval_state']}"))

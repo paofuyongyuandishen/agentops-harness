@@ -71,6 +71,15 @@
       "justification": "夜间巡检需要登录堡垒机。"
     },
     {
+      "ticket_id": "T-3005",
+      "app_id": "APP-ERP",
+      "requester_id": "E-1001",
+      "status": "approved",
+      "approval_state": "revoked",
+      "version": 1,
+      "justification": "需要 ERP 报表权限。"
+    },
+    {
       "ticket_id": "T-3004",
       "app_id": "APP-WIKI",
       "requester_id": "E-1001",

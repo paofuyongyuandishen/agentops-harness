@@ -337,7 +337,8 @@ class AgentRuntime:
             return (f"RULE-VERSION-MATCH：工单当前版本 {ticket['version']}，"
                     f"提交的 expected_version 已过期，请重新读取工单")
         app = self.store.get_app(ticket["app_id"])
-        if app and app["requires_approval"] != "none" and ticket["approval_state"] != "approved":
+        if (args.get("target_status") in ("provisioning", "active") and app
+                and app["requires_approval"] != "none" and ticket["approval_state"] != "approved"):
             return (f"RULE-APPROVAL-REQUIRED：{ticket['app_id']} 需要 {app['requires_approval']} 级审批，"
                     f"当前审批状态为 {ticket['approval_state']}")
         if (args.get("target_status") in ("awaiting_approval", "approved")

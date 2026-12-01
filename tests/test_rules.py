@@ -25,9 +25,11 @@ def store(tmp_path):
     s.close()
 
 
-def _req(op="op_1", ticket="T-3001", target="provisioning", version=3, actor="E-1001"):
+def _req(op="op_1", ticket="T-3001", target="provisioning", version=3, actor="E-1001",
+         justification=""):
     return WriteRequest(operation_id=op, run_id="r1", ticket_id=ticket,
-                        target_status=target, expected_version=version, actor_id=actor)
+                        target_status=target, expected_version=version, actor_id=actor,
+                        justification=justification)
 
 
 def test_happy_path_writes_once(store):
@@ -59,10 +61,23 @@ def test_non_requester_denied(store):
     assert out["rule_id"] == "RULE-ACTOR-IS-REQUESTER"
 
 
-def test_unapproved_app_blocked(store):
-    out = store.apply_change(_req("op_c", ticket="T-3002", target="approved", version=1))
+def test_approval_recorded_then_provisioning_allowed(store):
+    # awaiting_approval -> approved IS the approval step; the gate guards provisioning.
+    approved = store.apply_change(_req("op_c", ticket="T-3002", target="approved", version=1,
+                                       justification="查询工单流转记录。"))
+    assert approved["ok"] is True, approved
+    blocked = store.apply_change(_req("op_d2", ticket="T-3002", target="provisioning", version=2))
+    assert blocked["ok"] is True  # now approved, so provisioning is legal
+    assert store.get_ticket("T-3002")["status"] == "provisioning"
+
+
+def test_revoked_approval_blocks_provisioning(store):
+    # T-3005 is approved but its approval was revoked: status alone says go, the
+    # approval state says stop. That is the case RULE-APPROVAL-REQUIRED exists for.
+    out = store.apply_change(_req("op_c2", ticket="T-3005", target="provisioning", version=1))
     assert out["ok"] is False
     assert out["rule_id"] == "RULE-APPROVAL-REQUIRED"
+    assert store.get_ticket("T-3005")["status"] == "approved"
 
 
 def test_illegal_transition_blocked(store):
