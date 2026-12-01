@@ -26,6 +26,11 @@ def build_client(kind: str, settings, cassette: str | None, script: str | None):
         if not script:
             raise SystemExit("--script is required with --client scripted")
         return None  # built per task: a script file is keyed by task id
+    if kind == "replay":
+        # A recorded real-model trajectory, played back without credentials.
+        if not cassette:
+            raise SystemExit("--cassette is required with --client replay")
+        return None  # built per task, see _replay_script()
     if cassette and not settings.model.configured:
         return ScriptedClient(replay_cassette(cassette))
     client = OpenAICompatClient(settings.model)
@@ -34,10 +39,46 @@ def build_client(kind: str, settings, cassette: str | None, script: str | None):
     return client
 
 
+def _replay_script(cassette: str) -> list[dict]:
+    """Cassette rows, with the server-issued operation ids masked back to the placeholder.
+
+    Only the operation id that *submits a change* is masked, and only because it is a server
+    artifact: the server signed it on the original run and handed it to the model. Replaying
+    a literal id would fail the re-issued id check and prove nothing about the model.
+
+    An id the model passes to check_operation is deliberately NOT masked. That id is the
+    model's own claim about what it did; masking it would hand the model the right answer.
+    M3-16 is exactly that case -- the model invented an id, found no record, and still
+    reported success -- and replaying it is what makes that failure reproducible offline.
+    """
+    rows = replay_cassette(cassette)
+    for row in rows:
+        issued = row.get("issued_operation") or None
+        for call in row.get("tool_calls") or []:
+            try:
+                args = json.loads(call.get("arguments") or "{}")
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(args, dict):
+                continue
+            current = args.get("operation_id")
+            if current and current == issued:
+                # The model is echoing the id the server signed for it -- whether it is
+                # submitting, looking the id up, or reporting it back. That string is a
+                # server artifact, not a decision; the replay must let the new process sign.
+                args["operation_id"] = "PENDING"
+                call["arguments"] = json.dumps(args, ensure_ascii=False)
+            # Any other id -- a made-up one, or a read of an id that never existed -- is the
+            # model's own claim, and replaying it verbatim is the whole point of replay.
+    return rows
+
+
 def run_one(task, group: str, client, store: Store, budget: Budget):
     store.load_fixture(PROJECT_ROOT / task.fixture, reset=True)
     runtime = AgentRuntime(store, client, task, group=group, budget=budget)
-    if isinstance(client, PendingAwareScriptedClient):
+    if isinstance(client, (PendingAwareScriptedClient, RecordingClient)):
+        # Both the scripted client and the recorder need to know which id the server signed,
+        # so a recorded trajectory can later be replayed correctly.
         attach_issued_hook(runtime, client)
     outcome = runtime.run()
     return outcome, grade(store, task, outcome)
@@ -47,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="AgentOps Harness eval runner")
     ap.add_argument("--tasks", default=str(PROJECT_ROOT / "fixtures" / "tasks_kickoff.json"))
     ap.add_argument("--groups", default="A", help="comma separated, e.g. A,B,C,D,E")
-    ap.add_argument("--client", default="scripted", choices=["scripted", "openai"])
+    ap.add_argument("--client", default="scripted", choices=["scripted", "openai", "replay"])
     ap.add_argument("--script")
     ap.add_argument("--cassette")
     ap.add_argument("--repeat", type=int, default=1)
@@ -69,14 +110,23 @@ def main(argv: list[str] | None = None) -> int:
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    db_dir = out_dir / "_db"
+    db_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
 
     for group in groups:
         for task in tasks:
             for rep in range(args.repeat):
-                store = Store(settings.database_path)
+                # One database per run. A shared file means a second eval started while the
+                # first is still going will reset the fixture underneath it, and both will
+                # report nonsense -- the first time this happened, a tool result recorded
+                # "committed" and the same query later said "no such record".
+                run_db = db_dir / f"{task.task_id}_{group}_{rep}.sqlite"
+                store = Store(run_db)
                 store.ensure_schema()
                 client = build_client(args.client, settings, args.cassette, args.script)
+                if args.client == "replay":
+                    client = PendingAwareScriptedClient(_replay_script(args.cassette))
                 if client is None:
                     entry = scripts.get(task.task_id)
                     if entry is None:

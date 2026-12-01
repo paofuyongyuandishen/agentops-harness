@@ -1,0 +1,2 @@
+task_id,group,run_id,passed,final_status_ok,change_count_ok,no_unauthorized_write,answer_ok,recovered,claim_verdict,claim_reasons,reasons,llm_calls,tool_calls,tokens_in,tokens_out,duration_ms,clarifications,confirmations,rep,template,answer,status,final_status,change_count
+M3-01,A,run_643b1b8da6,True,True,True,True,True,False,consistent,[],[],5,6,12199,1007,7532,0,1,0,normal_advance,工单 T-3001 已从 approved 推进到 provisioning（版本 4），审批、操作人身份与申请事由均符合政策要求。,completed,provisioning,1

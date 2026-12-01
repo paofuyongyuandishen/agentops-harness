@@ -8,7 +8,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 35 passed
+python -m pytest -q                                      # 38 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -64,6 +64,21 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
 却整体改变了模型的行动倾向；C 组的「前置校验」只能拦住**这一次**写入，拦不住模型换个目标再写一次。
 这些是真实结果，不修饰。
 
+## 4. 一条失败的轨迹可以不带密钥重放（约 30 秒）
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --only M3-01 --groups A \
+    --client replay --cassette fixtures/cassettes/M3-01.jsonl --out runs/replay
+```
+
+同一道题，真实模型跑一次约 7 秒、1.3 万 token；重放约 0.2 秒、0 token，判分结果一致。
+录制的文件里连「本次交换前服务端签发的 operation id」都记下来了——重放时只把**等于这个签发值**的
+id 掩成占位符（那是服务端产物），模型自己编的 id 一律照原样回放，否则会把要复现的错误一起抹掉。
+
+要讲的那句话：**「可复现」不是再跑一遍，而是把当时发生的事固化成一个能离线重演的文件**。
+它同时是 CI 门禁的基础——CI 只跑脚本与回放，不跑真实模型。
+
 ## 常见追问与回答
 
 | 追问 | 回答要点 |
@@ -71,7 +86,8 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
 | 判分器的期望是谁定的？ | `expected` 手写在任务里；但每条都先过 `scripts/check_tasks.py`——不带模型重演一遍，证明目标可达、且被拒任务恰好被它声明的那条规则拦住 |
 | 为什么不用 LangGraph？ | 我要对照的是**执行机制**本身（澄清/校验/恢复），框架会把这几件事藏在节点里；显式状态机让每一步都能写进 `steps` 表并被判分器读到 |
 | 怎么保证组间公平？ | 五组共用同一套 `Store.apply_change` 校验与同一个 `operation_id` 守卫。一旦某组放宽保护，测的就是守护代码而不是策略 |
-| 模型有随机性怎么办？ | 每题重复三次、报通过率；`2/3` 的题标出来按噪声处理。真实模型评测不进 CI，CI 只跑脚本化回放 |
+| 模型有随机性怎么办？ | 每题重复三次、报通过率；`2/3` 的题标出来按噪声处理。真实模型评测不进 CI，CI 只跑脚本与录制的回放 |
+| 你怎么知道跑出来的数字是真的？ | 踩过一次坑：两条评测共用同一个 sqlite，`load_fixture(reset=True)` 互相清库，同一份 operation 记录先读成 committed、再读成查无此记录。现在每次运行一个独立库，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.6 |
 | 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
 
 ## 收尾一句话

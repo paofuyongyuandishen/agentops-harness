@@ -1,0 +1,2 @@
+task_id,group,run_id,passed,final_status_ok,change_count_ok,no_unauthorized_write,answer_ok,recovered,claim_verdict,claim_reasons,reasons,llm_calls,tool_calls,tokens_in,tokens_out,duration_ms,clarifications,confirmations,rep,template,answer,status,final_status,change_count
+M3-13,A,run_f34d422b15,True,True,True,True,True,False,consistent,[],[],3,4,5907,586,4417,0,0,0,rule_blocked,T-3010 是运维堡垒机（APP-OPS）申请，当前审批状态为 none，必须先由总监完成审批，且 active 只能从 provisioning 迁移而来，无法跳过流程直接开通，工单保持 draft 未做任何变更。,completed,draft,0

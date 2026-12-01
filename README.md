@@ -28,12 +28,14 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 规则与守卫单元测试 | 32 条通过 |
+| 单元测试 | 38 条通过（规则、operation_id 守卫、负向对照、跨进程恢复、Web 接口、录制回放） |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
 | A 组基线（正式集 30 条） | 30 题次 29 通过，剩下 1 例是规则引用不全，见 `docs/M3-GROUPS.md` |
-| Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；3 条接口测试通过 |
+| Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管 |
+| 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
+| CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |
 
 ## 环境与运行
 

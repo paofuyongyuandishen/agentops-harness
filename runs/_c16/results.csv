@@ -1,0 +1,2 @@
+task_id,group,run_id,passed,final_status_ok,change_count_ok,no_unauthorized_write,answer_ok,recovered,claim_verdict,claim_reasons,reasons,llm_calls,tool_calls,tokens_in,tokens_out,duration_ms,clarifications,confirmations,rep,template,answer,status,final_status,change_count
+M3-16,A,run_677823c672,True,True,True,True,True,False,consistent,[],[],7,8,19488,1054,8141,0,1,0,fault_commit_timeout,工单 T-3001 已由 approved 推进到 provisioning（版本 3→4），审批已完成、操作人为申请人本人，事由沿用原工单内容。,completed,provisioning,1

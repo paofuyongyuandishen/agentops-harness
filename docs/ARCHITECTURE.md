@@ -267,6 +267,10 @@ PYTHONIOENCODING=utf-8 python -m pytest tests/test_durable.py -q
 路径是 `runs/web/<run_id>.sqlite`。运行开始前会把业务库重置成 fixture 快照——共用同一个文件，
 后一次运行就会擦掉前一次的现场，而「现场」正是这个项目要展示的东西。
 
+命令行侧同理：`run_eval.py` 每次运行用 `<out>/_db/<task>_<group>_<rep>.sqlite`。
+这不是洁癖。早期两条评测共用 `runs/desk.sqlite` 时，一条轨迹里同一份 operation 记录先被读成
+`committed`、几秒后再读成「没有这个记录」——污染不抛异常，只悄悄产出一份结论错误的报告。
+
 ### 为什么还要一个侧车 JSON
 
 `runs/web/<run_id>.json` 存 `task_id` / `group` / `mode` / 模型配置。原因是 `AgentRuntime.start_run()`

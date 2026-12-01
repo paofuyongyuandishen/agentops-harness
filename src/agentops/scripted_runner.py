@@ -29,7 +29,11 @@ class PendingAwareScriptedClient:
         self.index += 1
         calls = []
         for i, c in enumerate(entry.get("tool_calls", [])):
-            args = dict(c.get("arguments", {}))
+            # A hand-written script stores arguments as an object; a recorded cassette stores
+            # the raw JSON string the model emitted. Accept both, otherwise replaying a
+            # recorded trajectory dies before it proves anything.
+            raw = c.get("arguments", {})
+            args = dict(json.loads(raw) if isinstance(raw, str) else raw)
             if args.get("operation_id") == "PENDING":
                 args["operation_id"] = self.issued or "MISSING"
             elif args.get("operation_id") == "RETRY":
@@ -40,7 +44,8 @@ class PendingAwareScriptedClient:
         return ModelResponse(content=entry.get("content"), tool_calls=calls,
                              tokens_in=entry.get("tokens_in", 120),
                              tokens_out=entry.get("tokens_out", 45),
-                             model="scripted", error=entry.get("error"))
+                             model="scripted", error=entry.get("error"),
+                             reasoning_content=entry.get("reasoning_content"))
 
 
 def load_scripts(path: str | Path) -> dict[str, list[dict]]:

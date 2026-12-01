@@ -107,12 +107,23 @@ class RecordingClient:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.name = getattr(inner, "name", "unknown")
+        # The id the server had signed before this exchange. Recording it is what lets a
+        # replay tell "the model reused the id it was given" (a server artifact -- must be
+        # re-signed on replay) from "the model made an id up" (the model's own error -- must
+        # be replayed verbatim, otherwise replaying the failure would erase it).
+        self.issued: str | None = None
+
+    def note_issued(self, operation_id: str | None) -> None:
+        if operation_id:
+            self.issued = operation_id
 
     def complete(self, messages: list[dict], tools: list[dict]) -> ModelResponse:
+        issued = self.issued
         resp = self.inner.complete(messages, tools)
         row = {"content": resp.content,
                "tool_calls": [{"name": c.name, "arguments": c.arguments, "id": c.id}
                               for c in resp.tool_calls],
+               "issued_operation": issued,
                "tokens_in": resp.tokens_in, "tokens_out": resp.tokens_out,
                "model": resp.model, "error": resp.error,
                "reasoning_content": resp.reasoning_content}
