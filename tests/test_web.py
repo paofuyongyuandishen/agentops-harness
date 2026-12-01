@@ -162,3 +162,5 @@ def test_compare_view_renders_both_runs():
     for label in ("模型自己查 check_operation", "运行时自动恢复", "工单终态", "变更条数"):
         assert label in got["rowLabels"], got
     assert got["showsBothAnswers"] is True
+    # the diff is the part a demo actually points at: which steps only one side took
+    assert got["showsStepDiff"] is True

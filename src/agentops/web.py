@@ -221,6 +221,45 @@ def get_run(run_id: str) -> dict:
             "expected": task.expected.__dict__ if task else {}}
 
 
+def _label(step: dict) -> str:
+    name = step.get("name") or ""
+    kind = step.get("kind") or ""
+    err = step.get("error_class")
+    return f"{kind}:{name}" + (f"!/{err}" if err else "")
+
+
+def _diff_sequences(a: list[str], b: list[str]) -> dict:
+    """What each run did that the other did not, keeping order.
+
+    Told as a plain list of extras per side rather than an edit script: the question the
+    demo answers is "why did these two end up the same place with different costs", and
+    the answer is always a handful of steps one side took and the other did not.
+    """
+    n, m = len(a), len(b)
+    lcs = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            lcs[i][j] = (lcs[i + 1][j + 1] + 1 if a[i] == b[j]
+                         else max(lcs[i + 1][j], lcs[i][j + 1]))
+    only_a: list[str] = []
+    only_b: list[str] = []
+    i = j = 0
+    while i < n and j < m:
+        if a[i] == b[j]:
+            i += 1
+            j += 1
+        elif lcs[i + 1][j] >= lcs[i][j + 1]:
+            only_a.append(a[i])
+            i += 1
+        else:
+            only_b.append(b[j])
+            j += 1
+    only_a.extend(a[i:])
+    only_b.extend(b[j:])
+    # shared counts the common steps once: n - len(only_a) == m - len(only_b) == LCS length.
+    return {"only_a": only_a, "only_b": only_b, "shared": n - len(only_a)}
+
+
 @app.get("/api/compare")
 def compare(a: str, b: str) -> dict:
     """Two runs side by side.
@@ -260,8 +299,13 @@ def compare(a: str, b: str) -> dict:
             "recovered": any(s.get("kind") == "state"
                              and str(s.get("name") or "").startswith("recovered_") for s in steps),
             "answer": (snap.get("answer") or "")[:200],
+            "_seq": [_label(s) for s in steps],
         })
-    return {"runs": out, "same_task": out[0]["task_id"] == out[1]["task_id"]}
+    same_task = out[0]["task_id"] == out[1]["task_id"]
+    diff = _diff_sequences(out[0].pop("_seq"), out[1].pop("_seq")) if same_task else None
+    for run in out:
+        run.pop("_seq", None)
+    return {"runs": out, "same_task": same_task, "step_diff": diff}
 
 @app.post("/api/runs/{run_id}/input")
 def submit_input(run_id: str, body: InputIn) -> dict:
@@ -431,6 +475,15 @@ el("cmp").onclick=function(){
       d.runs.forEach(function(x,i){var tag=i===0?"a":"b";
         if(x.reasons&&x.reasons.length)h+="<div class=\"mono bad\">"+tag+": "+esc(x.reasons.join("; "))+"</div>";
         h+="<div>"+tag+": "+esc(x.answer)+"</div>"});
+      if(d.step_diff&&d.same_task){
+        h+="<h3 style=\"margin:14px 0 4px;font-size:14px\">两条轨迹的差别（共有 "+d.step_diff.shared+" 步）</h3>";
+        h+="<table><tr><th>只有 a 做了</th><th>只有 b 做了</th></tr><tr><td class=\"mono\">"+
+           (d.step_diff.only_a.length?d.step_diff.only_a.map(esc).join("<br>"):"—")+
+           "</td><td class=\"mono\">"+
+           (d.step_diff.only_b.length?d.step_diff.only_b.map(esc).join("<br>"):"—")+
+           "</td></tr></table>";
+        h+="<div style=\"color:#8c93a3;font-size:12px;margin-top:4px\">按步骤名字对齐后取最长公共子序列，剩下的就是一方多做、另一方没做的那几步。</div>";
+      }
       h+="<div style=\"color:#8c93a3;margin-top:8px\">对比只读已经记录的步骤与数据库结果，不重跑。点左侧条目可切回单条轨迹。</div></section>";
       el("cmpbox").style.display="block";el("cmpbox").innerHTML=h;});};
 el("refresh").onclick=function(){loadRuns();if(cur)render()};

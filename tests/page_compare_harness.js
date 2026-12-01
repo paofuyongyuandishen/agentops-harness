@@ -22,6 +22,7 @@ const cmpPayload = {
       llm_calls: 6, tool_calls: 7, tokens: 15599, checked_operation: false, recovered: true,
       answer: 'D 组回答' },
   ],
+  step_diff: { only_a: ['tool:check_operation', 'tool:get_ticket'], only_b: [], shared: 11 },
 };
 const runDetail = (id) => ({
   run_id: id, task_id: 'M3-16', template: 'fault_commit_timeout', group: id === 'run_a' ? 'A' : 'D',
@@ -57,6 +58,8 @@ setTimeout(() => {
     rowLabels: ['任务', '组', '判分', '工单终态', '变更条数', '模型自己查 check_operation', '运行时自动恢复', 'token']
       .filter((k) => html.includes(k)),
     showsBothAnswers: html.includes('A 组回答') && html.includes('D 组回答'),
+    showsStepDiff: html.includes('两条轨迹的差别') && html.includes('tool:check_operation')
+      && html.includes('共有 11 步'),
     escapedNoStrayTags: !html.includes('<script'),
   }, null, 1));
 }, 50);

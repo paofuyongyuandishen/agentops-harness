@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 45 passed
+python -m pytest -q                                      # 48 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -81,15 +81,29 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
 
 ## 2b. 同一道题的两条轨迹并排看（约 30 秒）
 
-在页面上用 A 组和 D 组各跑一遍同一道故障题（比如 `M3-16`，选「脚本化」时可以秒出），
+在页面上用 A 组和 D 组各跑一遍同一道故障题（比如 `M3-16`，选「真实模型」；
+脚本化只有 T-01～T-08 的响应，正式集的题会直接报「没有脚本化响应」），
 左侧选中这两条 run，点**并排对比**。表里会并排给出：
 
 - 工单终态与变更条数——两组必须相同，否则「恢复」就是多写了一次；
 - 模型有没有自己查 `check_operation`——A 组有、D 组没有；
 - 是否出现运行时自动恢复（`recovered_after_timeout`）与调用数、token。
 
+再往下是一张**两条轨迹的差别**：把两边的步骤名对齐（`tool:check_operation`、
+`state:recovered_after_timeout` 这种）取最长公共子序列，只列出「只有 a 做了」「只有 b 做了」的那几步。
+实测一次 A/D 对比的输出是：
+
+```
+only_a: llm:deepseek-flash, tool:check_operation
+only_b: tool:search_policy, state:recovered_after_timeout
+shared: 15
+```
+
+步骤名里带上错误类（`tool:update_ticket_status!/transient`），否则「注入了超时的那一步」
+会和「一次成功写入」被当成同一步，diff 就白算了。
+
 要讲的一句：**判分只看数据库，所以「省了一次往返」只能从轨迹里看出来**，
-这也是这个页面的意义——它不是日志查看器，是把判分依据摆在同一屏上。
+这也是这个页面的意义——它不是日志查看器，是把判分依据摆在同一屏上，而且能指出差在哪几步。
 
 ## 3b. 让进程真的死在写入之后（约 60 秒）
 
