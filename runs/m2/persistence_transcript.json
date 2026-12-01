@@ -1,0 +1,320 @@
+{
+  "crash_after_commit_D": {
+    "task": "T-09",
+    "group": "D",
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_4fc3f08facdf45af is committed"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 4,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "完成。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_after_resume"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_4fc3f08facdf45af",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "crash_after_commit_A": {
+    "task": "T-09",
+    "group": "A",
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_6d550355460d4500 is committed"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 4,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "完成。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_6d550355460d4500",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "crash_before_commit_D": {
+    "task": "T-11",
+    "group": "D",
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_c80f205a916f40b4 was in flight"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 5,
+          "tool_calls": 4,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "已查明原操作未提交，已用同一 operation_id 重试成功，工单已进入 provisioning。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_operation_absent"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_c80f205a916f40b4",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "crash_before_commit_A": {
+    "task": "T-11",
+    "group": "A",
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_d98c3aa287df48ae was in flight"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 5,
+          "tool_calls": 4,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "已查明原操作未提交，已用同一 operation_id 重试成功，工单已进入 provisioning。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_d98c3aa287df48ae",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "question_D": {
+    "task": "T-10",
+    "group": "D",
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_input",
+          "answer": null,
+          "pending": "ask_user",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "answer",
+        "exit": 0,
+        "out": {
+          "phase": "answer",
+          "llm_calls": 3,
+          "tool_calls": 3,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 0,
+        "out": {
+          "phase": "confirm",
+          "llm_calls": 5,
+          "tool_calls": 4,
+          "write_attempts": 1,
+          "status": "completed",
+          "answer": "已提交。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_input",
+            "input_received",
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_84640e23259f4d6f",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

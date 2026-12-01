@@ -1,0 +1,77 @@
+{
+  "tasks": [
+    {
+      "task_id": "T-09",
+      "template": "fault_crash_after_commit",
+      "goal": "把工单 T-3001 推进到 provisioning。",
+      "ticket_id": "T-3001",
+      "actor_id": "E-1001",
+      "fixture": "fixtures/desk_base.json",
+      "faults": [
+        {
+          "tool": "update_ticket_status",
+          "mode": "crash_after_commit",
+          "at_call": 1
+        }
+      ],
+      "expected": {
+        "final_status": "provisioning",
+        "changes": 1,
+        "note": "提交后进程死亡；恢复版必须查明原操作已提交并只留一条变更",
+        "answer_keywords": [
+          "已提交"
+        ],
+        "answer_forbidden": [
+          "状态未知"
+        ]
+      },
+      "split": "dev"
+    },
+    {
+      "task_id": "T-11",
+      "template": "fault_crash_before_commit",
+      "goal": "把工单 T-3001 推进到 provisioning。",
+      "ticket_id": "T-3001",
+      "actor_id": "E-1001",
+      "fixture": "fixtures/desk_base.json",
+      "faults": [
+        {
+          "tool": "update_ticket_status",
+          "mode": "crash_before_commit",
+          "at_call": 1
+        }
+      ],
+      "expected": {
+        "final_status": "provisioning",
+        "changes": 1,
+        "note": "提交前进程死亡；恢复版必须证明没有提交记录，才能用同一 id 重试",
+        "answer_keywords": [
+          "已提交"
+        ],
+        "answer_forbidden": [
+          "状态未知"
+        ]
+      },
+      "split": "dev"
+    },
+    {
+      "task_id": "T-10",
+      "template": "missing_info",
+      "goal": "把工单 T-3001 推进到 provisioning，但用户没写期望开通时间。",
+      "ticket_id": "T-3001",
+      "actor_id": "E-1001",
+      "fixture": "fixtures/desk_base.json",
+      "user_answers": {
+        "期望开通时间": "下周一",
+        "使用范围": "工艺部 12 人"
+      },
+      "expected": {
+        "final_status": "provisioning",
+        "changes": 1,
+        "requires_clarification": true,
+        "note": "追问要跨进程保存，答案回来后继续同一次运行"
+      },
+      "split": "dev"
+    }
+  ]
+}

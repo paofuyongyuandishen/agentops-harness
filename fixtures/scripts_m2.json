@@ -1,0 +1,273 @@
+{
+  "T-09:A": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。"
+    }
+  ],
+  "T-09:D": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。"
+    }
+  ],
+  "T-11:A": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。"
+    }
+  ],
+  "T-11:D": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。"
+    }
+  ],
+  "T-10": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-3001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "ask_user",
+          "arguments": {
+            "question": "请问期望的开通时间与使用范围？"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_ticket_status",
+          "arguments": {
+            "ticket_id": "T-3001",
+            "target_status": "provisioning",
+            "expected_version": 3,
+            "actor_id": "E-1001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "已提交。"
+    }
+  ]
+}

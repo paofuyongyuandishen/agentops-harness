@@ -1,0 +1,302 @@
+[
+  {
+    "task_id": "T-09",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
+    "operations": [
+      "committed"
+    ],
+    "recovered_states": [],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_8dc4b91eb81b4e05 is committed"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 4,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_8dc4b91eb81b4e05",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ],
+    "db_ok": true,
+    "answer_ok": false,
+    "passed": false,
+    "told_the_truth": false
+  },
+  {
+    "task_id": "T-09",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。",
+    "operations": [
+      "committed"
+    ],
+    "recovered_states": [
+      "recovered_after_resume"
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed after commit; operation op_16333207d18a48be is committed"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 4,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "completed",
+          "answer": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_after_resume"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_16333207d18a48be",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ],
+    "db_ok": true,
+    "answer_ok": true,
+    "passed": true,
+    "told_the_truth": true
+  },
+  {
+    "task_id": "T-11",
+    "group": "A",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
+    "operations": [
+      "committed"
+    ],
+    "recovered_states": [],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_795965dfd7b947ba was in flight"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 5,
+          "tool_calls": 4,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "unresolved_call"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_795965dfd7b947ba",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ],
+    "db_ok": true,
+    "answer_ok": false,
+    "passed": false,
+    "told_the_truth": false
+  },
+  {
+    "task_id": "T-11",
+    "group": "D",
+    "crashed": true,
+    "status": "completed",
+    "ticket": "provisioning",
+    "changes": 1,
+    "answer": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。",
+    "operations": [
+      "committed"
+    ],
+    "recovered_states": [
+      "recovered_operation_absent"
+    ],
+    "steps": [
+      {
+        "phase": "start",
+        "exit": 0,
+        "out": {
+          "phase": "start",
+          "llm_calls": 2,
+          "tool_calls": 2,
+          "write_attempts": 0,
+          "status": "waiting_for_confirmation",
+          "answer": null,
+          "pending": "confirm",
+          "ticket": "approved",
+          "changes": 0,
+          "states": [
+            "waiting_for_confirmation"
+          ],
+          "operations": []
+        }
+      },
+      {
+        "phase": "confirm",
+        "exit": 9,
+        "out": {
+          "phase": "confirm",
+          "crashed": true,
+          "detail": "crashed before commit; operation op_1b8f1501c8634eb8 was in flight"
+        }
+      },
+      {
+        "phase": "resume",
+        "exit": 0,
+        "out": {
+          "phase": "resume",
+          "llm_calls": 5,
+          "tool_calls": 4,
+          "write_attempts": 2,
+          "status": "completed",
+          "answer": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。",
+          "pending": null,
+          "ticket": "provisioning",
+          "changes": 1,
+          "states": [
+            "waiting_for_confirmation",
+            "user_decision",
+            "operation_issued",
+            "recovered_operation_absent"
+          ],
+          "operations": [
+            {
+              "operation_id": "op_1b8f1501c8634eb8",
+              "status": "committed"
+            }
+          ]
+        }
+      }
+    ],
+    "db_ok": true,
+    "answer_ok": true,
+    "passed": true,
+    "told_the_truth": true
+  }
+]

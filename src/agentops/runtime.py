@@ -13,6 +13,15 @@ from .store import LEGAL_TRANSITIONS, Store
 from .tasks import Fault, TaskSpec
 from .tools import ToolRegistry, ToolResult
 
+
+class SuspendRun(Exception):
+    """The run stopped on purpose: it is waiting for a person, not for the model."""
+
+
+class SimulatedCrash(BaseException):
+    """Injected process death between commit and acknowledgement. Not an Exception:
+    nothing in the loop is allowed to catch it and tidy up."""
+
 SYSTEM_PROMPT = """你是企业 IT 服务台的工单助理，负责推进"软件访问申请"工单。
 
 硬性要求：
@@ -90,8 +99,11 @@ class UserSim:
 
 class AgentRuntime:
     def __init__(self, store: Store, client: ModelClient, task: TaskSpec, *,
-                 group: str = "A", budget: Budget | None = None, run_id: str | None = None):
+                 group: str = "A", budget: Budget | None = None, run_id: str | None = None,
+                 durable: bool = False):
         self.store = store
+        self.durable = durable
+        self.pending: dict | None = None
         self.client = client
         self.task = task
         self.group = group.upper()
@@ -121,9 +133,140 @@ class AgentRuntime:
         self.steps.append(TraceStep(index=len(self.steps), kind=kind, name=name,
                                     payload=payload, state=self.status, **kw))
 
+    def export_state(self) -> dict:
+        return {"llm_calls": self.llm_calls, "tool_calls": self.tool_calls,
+                "confirmations": self.confirmations, "clarifications": self.clarifications,
+                "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
+                "issued_operation": self.issued_operation,
+                "write_attempts": self.write_attempts,
+                "corrections_used": self.corrections_used,
+                "fault_calls": self.fault_calls, "violations": self.violations}
+
     def _persist(self) -> None:
         self.store.save_run(self.run_id, self.group, self.task.task_id, self.status,
                             self.messages, [s.as_row() for s in self.steps])
+        self.store.save_state(self.run_id, status=self.status, state=self.export_state(),
+                              pending=self.pending, answer=self.answer)
+
+    # -- suspend / resume -------------------------------------------------
+    @classmethod
+    def from_state(cls, store: Store, client: ModelClient, task: TaskSpec,
+                   snap: dict) -> "AgentRuntime":
+        """Rebuild a runtime in a brand new process from what the database kept."""
+        rt = cls(store, client, task, group=snap["group"], run_id=snap["run_id"], durable=True)
+        rt.messages = list(snap["messages"])
+        rt.steps = [TraceStep(index=int(s["step_index"]), kind=s["kind"], name=s.get("name"),
+                              payload=s.get("payload") or {},
+                              latency_ms=int(s.get("latency_ms") or 0),
+                              error_class=s.get("error_class"),
+                              tokens_in=int(s.get("tokens_in") or 0),
+                              tokens_out=int(s.get("tokens_out") or 0))
+                    for s in snap["steps"]]
+        rt.status = snap["status"]
+        rt.pending = snap.get("pending")
+        rt.answer = snap.get("answer")
+        for key, value in (snap.get("state") or {}).items():
+            setattr(rt, key, value)
+        rt.started = time.perf_counter()
+        return rt
+
+    def _fill_dangling(self) -> None:
+        """Every assistant tool call must have an answer. After a crash the last one
+        may not, and re-sending that conversation to a model as-is would be malformed."""
+        answered = {m.get("tool_call_id") for m in self.messages if m.get("role") == "tool"}
+        for msg in list(self.messages):
+            if msg.get("role") != "assistant":
+                continue
+            for call in msg.get("tool_calls") or []:
+                if call["id"] in answered:
+                    continue
+                name = call["function"]["name"]
+                if (name == "update_ticket_status" and self.issued_operation
+                        and self.group in ("D", "E")):
+                    op = self.store.get_operation(self.issued_operation) or {}
+                    if op.get("status") != "committed":
+                        # The operation record is written in the same transaction as the
+                        # business change, so "no committed record" is not a guess: this
+                        # write did not land. The same id is therefore still unused and
+                        # safe to replay, which is exactly what the model is told.
+                        self._add("state", "recovered_operation_absent",
+                                  {"operation_id": self.issued_operation,
+                                   "operation_status": op.get("status")})
+                        self.messages.append({"role": "tool", "tool_call_id": call["id"],
+                                              "content": json.dumps({
+                                                  "ok": False, "recovered": True,
+                                                  "error_class": "not_committed",
+                                                  "retryable": True,
+                                                  "message": "上一进程在提交前中断。已查明该 "
+                                                             "operation_id 没有提交记录，"
+                                                             "可用同一 id 重试。",
+                                                  "operation_id": self.issued_operation},
+                                                  ensure_ascii=False)})
+                        continue
+                    self._add("state", "recovered_after_resume",
+                              {"operation_id": self.issued_operation,
+                               "result": op.get("result")})
+                    self.messages.append({"role": "tool", "tool_call_id": call["id"],
+                                          "content": json.dumps({
+                                              "ok": True, "recovered": True,
+                                              "message": "上一进程提交后中断；已查明该 "
+                                                         "operation_id 已提交，结果如下，"
+                                                         "请勿重复提交。",
+                                              "result": op.get("result")},
+                                              ensure_ascii=False)})
+                    self.issued_operation = None
+                    continue
+                self._add("state", "unresolved_call", {"name": name, "call_id": call["id"]})
+                self.messages.append({"role": "tool", "tool_call_id": call["id"],
+                                      "content": json.dumps({
+                                          "ok": False, "error_class": "unknown",
+                                          "message": "上一次调用没有记录到结果，状态未知。"},
+                                          ensure_ascii=False)})
+
+    def deliver_answer(self, text: str) -> None:
+        if not self.pending or self.pending.get("kind") != "ask_user":
+            raise RuntimeError("run is not waiting for input")
+        question = self.pending["question"]
+        call = ToolCall(name="ask_user", id=self.pending.get("call_id"),
+                        arguments=json.dumps({"question": question}, ensure_ascii=False))
+        self._add("state", "input_received", {"answer": text[:300]})
+        self._record_tool(call, ToolResult(True, data={"question": question, "answer": text}))
+        self.pending = None
+        self.status = "running"
+
+    def deliver_confirmation(self, decision: str) -> None:
+        if not self.pending or self.pending.get("kind") != "confirm":
+            raise RuntimeError("run is not waiting for confirmation")
+        args = self.pending["args"]
+        call_id = self.pending.get("call_id")
+        self.pending = None
+        if decision != "accept":
+            self._add("state", "user_decision", {"decision": "decline"})
+            self.status = "completed"
+            self.answer = "用户选择不提交，工单保持原状态。"
+            self.messages.append({"role": "tool", "tool_call_id": call_id,
+                                  "content": json.dumps({"ok": False,
+                                                         "error_class": "declined",
+                                                         "message": "用户拒绝该变更"},
+                                                        ensure_ascii=False)})
+            return
+        self.confirmations += 1
+        self.issued_operation = f"op_{uuid.uuid4().hex[:16]}"
+        self._add("state", "user_decision", {"decision": "accept"})
+        self._add("state", "operation_issued",
+                  {"operation_id": self.issued_operation, "proposal": args})
+        # Persist the id before anything can crash: the operation id is the only
+        # handle that lets a later process find out whether the write landed.
+        self._checkpoint("before_commit")
+        self.messages.append({"role": "tool", "tool_call_id": call_id,
+                              "content": json.dumps({
+                                  "ok": False, "error_class": "confirmation_required",
+                                  "message": "用户已确认。服务端签发 operation_id，"
+                                            "请携带该 id 重新提交同一变更。",
+                                  "operation_id": self.issued_operation,
+                                  "ticket_version": args.get("expected_version")},
+                                  ensure_ascii=False)})
+        self.status = "running"
 
     def _checkpoint(self, label: str) -> None:
         self.store.save_checkpoint(self.run_id, label, {
@@ -153,7 +296,8 @@ class AgentRuntime:
         self.write_attempts += 1
         for f in self.task.faults:
             if f.tool == "update_ticket_status" and f.mode in (
-                    "commit_then_timeout", "fail_before_commit") and f.at_call == self.write_attempts:
+                    "commit_then_timeout", "fail_before_commit",
+                    "crash_after_commit", "crash_before_commit") and f.at_call == self.write_attempts:
                 return f
         return None
 
@@ -187,6 +331,23 @@ class AgentRuntime:
         model = getattr(self.client, "name", "unknown")
         self.store.start_run(self.run_id, self.group, self.task.task_id, model,
                              self.messages, [], config={"budget": self.budget.describe()})
+        return self._loop()
+
+    def resume_run(self) -> RunOutcome:
+        """Continue in this process what another process left half done."""
+        self.started = time.perf_counter()
+        self._fill_dangling()
+        return self._loop()
+
+    def _loop(self) -> RunOutcome:
+        try:
+            self._loop_body()
+        except SuspendRun:
+            pass
+        self._persist()
+        return self._outcome()
+
+    def _loop_body(self) -> None:
         while self.status == "running":
             if self.llm_calls >= self.budget.max_steps:
                 self._add("state", "budget_exhausted", {"reason": "max_steps",
@@ -201,8 +362,7 @@ class AgentRuntime:
             self._persist()
             resp = self.client.complete(self.messages, self.registry.schemas())
             self._handle_response(resp)
-        self._persist()
-        return self._outcome()
+            self._persist()
 
     def _handle_response(self, resp: ModelResponse) -> None:
         self.llm_calls += 1
@@ -231,6 +391,9 @@ class AgentRuntime:
             "tool_calls": [{"id": c.id, "type": "function",
                             "function": {"name": c.name, "arguments": c.arguments}}
                            for c in resp.tool_calls]})
+        # Write-ahead: the intent to call is durable before the call happens, so a
+        # process that dies mid-write leaves a trace saying which call was in flight.
+        self._persist()
         for call in resp.tool_calls:
             if self.status != "running":
                 break
@@ -268,6 +431,9 @@ class AgentRuntime:
 
     def _handle_ask_user(self, call: ToolCall) -> None:
         self.tool_calls += 1
+        if self.durable:
+            self._suspend_for_input(call)
+            return
         try:
             args = json.loads(call.arguments or "{}")
         except json.JSONDecodeError:
@@ -332,7 +498,25 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
 
+        if fault is not None and fault.mode == "crash_before_commit":
+            # Died inside the write window. Nothing follows from this process; the
+            # truth has to be read back from the database by whoever resumes.
+            # The attempt counter is durable *before* dying, so the resumed process does
+            # not hit the same injected fault a second time and spin.
+            self._persist()
+            self._checkpoint("before_commit_in_flight")
+            raise SimulatedCrash(
+                f"crashed before commit; operation {self.issued_operation} was in flight")
+
         result = self.registry.dispatch(call.name, args)
+
+        if fault is not None and fault.mode == "crash_after_commit":
+            # The business transaction is committed; this process dies before it can
+            # write down what happened. Everything after this line is what recovery
+            # has to reconstruct from the operation record alone.
+            self._checkpoint("after_commit_before_ack")
+            raise SimulatedCrash(
+                f"crashed after commit; operation {self.issued_operation} is committed")
 
         if fault is not None and fault.mode == "commit_then_timeout":
             self._checkpoint("after_commit_before_ack")
@@ -363,9 +547,36 @@ class AgentRuntime:
         self._record_tool(call, result)
         self.issued_operation = None
 
+    def _suspend_for_input(self, call: ToolCall) -> None:
+        try:
+            args = json.loads(call.arguments or "{}")
+        except json.JSONDecodeError:
+            args = {}
+        question = str(args.get("question", "")).strip()
+        if not question:
+            self._record_tool(call, ToolResult(False, error_class=ErrorClass.PARAM_INVALID,
+                                               rule_id="RULE-ARGS-SCHEMA",
+                                               message="question 不能为空"))
+            return
+        self.clarifications += 1
+        self.pending = {"kind": "ask_user", "question": question,
+                        "call_id": call.id, "name": "ask_user", "args": args}
+        self.status = "waiting_for_input"
+        self._add("state", "waiting_for_input", {"question": question[:300]})
+        self._persist()
+        raise SuspendRun()
+
     def _confirm_gate(self, call: ToolCall, args: dict) -> None:
         """No server-issued id means no write. The gate is the runtime's, not the model's."""
         proposal = self._describe_proposal(args)
+        if self.durable:
+            self.pending = {"kind": "confirm", "summary": proposal, "args": args,
+                            "call_id": call.id, "name": "update_ticket_status"}
+            self.status = "waiting_for_confirmation"
+            self._add("state", "waiting_for_confirmation",
+                      {"proposal": args, "summary": proposal})
+            self._persist()
+            raise SuspendRun()
         self._add("state", "waiting_for_confirmation",
                   {"proposal": args, "summary": proposal})
         decision = self.user.decide()

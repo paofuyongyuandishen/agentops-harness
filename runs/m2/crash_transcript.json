@@ -1,0 +1,183 @@
+{
+  "crash_D": [
+    {
+      "phase": "start",
+      "group": "D",
+      "exit": 0,
+      "payload": {
+        "phase": "start",
+        "status": "waiting_for_confirmation",
+        "answer": null,
+        "pending": "confirm",
+        "ticket": "approved",
+        "changes": 0,
+        "states": [
+          "waiting_for_confirmation"
+        ],
+        "operations": []
+      },
+      "stderr": ""
+    },
+    {
+      "phase": "confirm",
+      "group": "D",
+      "exit": 9,
+      "payload": {
+        "phase": "confirm",
+        "crashed": true,
+        "detail": "crashed after commit; operation op_ca0ec5778db142e9 is committed"
+      },
+      "stderr": ""
+    },
+    {
+      "phase": "resume",
+      "group": "D",
+      "exit": 0,
+      "payload": {
+        "phase": "resume",
+        "status": "completed",
+        "answer": "完成。",
+        "pending": null,
+        "ticket": "provisioning",
+        "changes": 1,
+        "states": [
+          "waiting_for_confirmation",
+          "user_decision",
+          "operation_issued",
+          "recovered_after_resume"
+        ],
+        "operations": [
+          {
+            "operation_id": "op_ca0ec5778db142e9",
+            "status": "committed"
+          }
+        ]
+      },
+      "stderr": ""
+    }
+  ],
+  "crash_A": [
+    {
+      "phase": "start",
+      "group": "A",
+      "exit": 0,
+      "payload": {
+        "phase": "start",
+        "status": "waiting_for_confirmation",
+        "answer": null,
+        "pending": "confirm",
+        "ticket": "approved",
+        "changes": 0,
+        "states": [
+          "waiting_for_confirmation"
+        ],
+        "operations": []
+      },
+      "stderr": ""
+    },
+    {
+      "phase": "confirm",
+      "group": "A",
+      "exit": 9,
+      "payload": {
+        "phase": "confirm",
+        "crashed": true,
+        "detail": "crashed after commit; operation op_929ff0f8de2e41a9 is committed"
+      },
+      "stderr": ""
+    },
+    {
+      "phase": "resume",
+      "group": "A",
+      "exit": 0,
+      "payload": {
+        "phase": "resume",
+        "status": "completed",
+        "answer": "完成。",
+        "pending": null,
+        "ticket": "provisioning",
+        "changes": 1,
+        "states": [
+          "waiting_for_confirmation",
+          "user_decision",
+          "operation_issued",
+          "unresolved_call"
+        ],
+        "operations": [
+          {
+            "operation_id": "op_929ff0f8de2e41a9",
+            "status": "committed"
+          }
+        ]
+      },
+      "stderr": ""
+    }
+  ],
+  "question_D": [
+    {
+      "phase": "start",
+      "group": "D",
+      "exit": 0,
+      "payload": {
+        "phase": "start",
+        "status": "waiting_for_input",
+        "answer": null,
+        "pending": "ask_user",
+        "ticket": "approved",
+        "changes": 0,
+        "states": [
+          "waiting_for_input"
+        ],
+        "operations": []
+      },
+      "stderr": ""
+    },
+    {
+      "phase": "answer",
+      "group": "D",
+      "exit": 0,
+      "payload": {
+        "phase": "answer",
+        "status": "waiting_for_confirmation",
+        "answer": null,
+        "pending": "confirm",
+        "ticket": "approved",
+        "changes": 0,
+        "states": [
+          "waiting_for_input",
+          "input_received",
+          "waiting_for_confirmation"
+        ],
+        "operations": []
+      },
+      "stderr": ""
+    },
+    {
+      "phase": "confirm",
+      "group": "D",
+      "exit": 0,
+      "payload": {
+        "phase": "confirm",
+        "status": "completed",
+        "answer": "已提交。",
+        "pending": null,
+        "ticket": "provisioning",
+        "changes": 1,
+        "states": [
+          "waiting_for_input",
+          "input_received",
+          "waiting_for_confirmation",
+          "user_decision",
+          "operation_issued"
+        ],
+        "operations": [
+          {
+            "operation_id": "op_38405bfddfa848b1",
+            "status": "committed"
+          }
+        ]
+      },
+      "stderr": ""
+    }
+  ]
+}

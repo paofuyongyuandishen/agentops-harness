@@ -51,6 +51,16 @@ class Store:
     # -- lifecycle -------------------------------------------------------
     def ensure_schema(self) -> None:
         self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Additive only: a database created by M1 stays readable by this code."""
+        cols = {row["name"] for row in self.conn.execute("PRAGMA table_info(runs)")}
+        for name, ddl in (("state_json", "TEXT NOT NULL DEFAULT '{}'"),
+                          ("pending_json", "TEXT"),
+                          ("answer", "TEXT")):
+            if name not in cols:
+                self.conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {ddl}")
 
     def close(self) -> None:
         self.conn.close()
@@ -266,6 +276,39 @@ class Store:
         self.conn.execute(
             "INSERT INTO checkpoints(run_id, label, state_json, created_at) VALUES (?,?,?,?)",
             (run_id, label, json.dumps(state, ensure_ascii=False, default=str), _now()))
+
+    def save_state(self, run_id: str, *, status: str, state: dict,
+                   pending: dict | None = None, answer: str | None = None) -> None:
+        """Everything a new process needs to pick the run up where it stopped."""
+        self.conn.execute(
+            "UPDATE runs SET status=?, state_json=?, pending_json=?, answer=?, updated_at=?"
+            " WHERE run_id=?",
+            (status, json.dumps(state, ensure_ascii=False, default=str),
+             None if pending is None else json.dumps(pending, ensure_ascii=False, default=str),
+             answer, _now(), run_id))
+
+    def load_state(self, run_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        return {
+            "run_id": d["run_id"], "group": d["grp"], "task_id": d["task_id"],
+            "status": d["status"], "model": d["model"],
+            "messages": json.loads(d["messages_json"] or "[]"),
+            "steps": json.loads(d["steps_json"] or "[]"),
+            "state": json.loads(d["state_json"] or "{}"),
+            "pending": json.loads(d["pending_json"]) if d["pending_json"] else None,
+            "answer": d["answer"],
+        }
+
+    def list_runs(self, status: str | None = None) -> list[dict]:
+        sql = "SELECT run_id, grp, task_id, status FROM runs"
+        args: tuple = ()
+        if status:
+            sql += " WHERE status=?"
+            args = (status,)
+        return [dict(r) for r in self.conn.execute(sql + " ORDER BY created_at", args)]
 
     def get_run(self, run_id: str) -> dict | None:
         row = self.conn.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()

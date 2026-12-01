@@ -148,3 +148,31 @@ PYTHONIOENCODING=utf-8 python scripts/make_report.py     # 重算 docs/BASELINE-
 
 脚本化回放验证的是**运行时与判分器本身**；换成 `OpenAICompatClient` 后跑的才是「模型会怎么做」。
 两者不能互相替代，报告里必须分开写。
+## 9. 持久化与恢复（M2）
+
+三个阶段之间**只通过数据库通信**，进程内没有任何东西被带过去：
+
+| 阶段 | 谁在跑 | 结束时数据库里多了什么 |
+| --- | --- | --- |
+| `start` | 第一个进程 | `runs` 行 + 每步 `steps`；遇到确认门或追问则 `status` 停在 `waiting_for_*` 且 `pending_json` 写明在等什么 |
+| `confirm` / `answer` | 全新进程 | 从 `pending_json` 还原等待点；`accept` 才签发 `operation_id` 并落 `before_commit` 检查点 |
+| `resume` | 又一个全新进程 | `_fill_dangling()` 补上崩溃遗留的悬空工具调用，然后继续主循环 |
+
+关键设计：
+
+- **写前持久化。** assistant 的 tool_calls 一落进 messages 就立刻 `_persist()`，所以"死在写入中途"的进程会留下"哪次调用在飞"的痕迹；故障计数器（`write_attempts`）也在崩溃前落盘，否则恢复进程会把同一个注入故障再撞一次。
+- **悬空调用必须补齐。** 进程死在调用进行中时，assistant 消息里有调用、却没有对应的 tool 回复；这种对话喂回模型是非法的。`_fill_dangling()` 补的是**事实**而不是一句"未知"：
+  - 有已提交的 operation 记录 → 补 `recovered_after_resume` + 真实结果；
+  - 没有提交记录 → 补 `recovered_operation_absent` + "可用同一 id 重试"（因为 operation 记录与业务变更同事务，**没有记录就是没提交**，不是猜测）；
+  - A 组无恢复机制 → 补 `unresolved_call` + `error_class=unknown`。
+- **两种崩溃点分别注入**：`crash_before_commit`（T-11，事务未发生）与 `crash_after_commit`（T-09，事务已提交但回话丢失）。两者都是真进程 `os._exit(9)`，不是异常。
+- **`SimulatedCrash` 继承 `BaseException`**，故意的：业务代码里任何 `except Exception` 都不许把"进程该死"当成可处理的错误收拾掉。
+
+## 10. 复现（M2）
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/run_recovery.py     # A vs D 的崩溃恢复对照
+PYTHONIOENCODING=utf-8 python scripts/make_report_m2.py   # 重算 docs/M2-PERSISTENCE.md
+PYTHONIOENCODING=utf-8 python -m pytest tests/test_durable.py -q
+```
+

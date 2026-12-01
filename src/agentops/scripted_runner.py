@@ -11,9 +11,11 @@ from .llm import ModelResponse, ToolCall
 class PendingAwareScriptedClient:
     name = "scripted"
 
-    def __init__(self, script: list[dict]):
+    def __init__(self, script: list[dict], start_index: int = 0):
         self.script = list(script)
-        self.index = 0
+        # A resumed run must continue the script where the previous process stopped;
+        # a real model would regenerate from the messages, which are persisted.
+        self.index = int(start_index)
         self.issued: str | None = None
 
     def note_issued(self, operation_id: str | None) -> None:
