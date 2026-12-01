@@ -84,6 +84,21 @@ PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 每个 run 用独立的数据库文件（`runs/web/<run_id>.sqlite`），因为一次运行开始前会把业务库
 重置成 fixture 快照；共用一个文件等于让后一次运行擦掉前一次的现场。
 
+### 用 Docker 起
+
+```bash
+cp .env.example .env        # 填 AGENTOPS_API_KEY；不填也能用页面里的「脚本化」模式
+docker compose up --build   # http://127.0.0.1:8848
+```
+
+`runs/web` 通过 volume 挂在宿主机上，容器重建不丢轨迹。只跑一次评测、不起服务：
+
+```bash
+docker compose run --rm web python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --groups A,D --client openai \
+    --repeat 1 --out runs/docker_smoke
+```
+
 > Windows 上若 `python` 指向应用商店存根，请显式使用
 > `C:/Users/<you>/AppData/Local/Programs/Python/Python312/python.exe`。
 > 中文输出乱码时加 `PYTHONIOENCODING=utf-8`。
@@ -117,6 +132,24 @@ docs/               基线报告与架构说明
 tests/              规则、守卫、负向对照的回归测试
 ```
 
+## 怎么写进简历
+
+一行版：
+
+> 独立构建 Python Agent 运行时与可靠性评测实验台：模拟 IT 工单环境，用显式状态机 + 服务端签发
+> `operation_id` + 同事务写入记录解决重复执行，按数据库终态与结构化结论自动判分，
+> 在同模型同任务下对照澄清 / 前置校验 / 故障恢复四类执行机制。
+
+要能被追问的细节（每一条都在仓库里可指）：
+
+| 点 | 一句话 | 证据 |
+| --- | --- | --- |
+| 重复执行 | 状态机只能防「走到不该走的状态」，防不住「同一件事做两遍」；靠运行时记住签发号拦第二次写入 | `tests/test_operation_reuse.py`、[BASELINE-M1.md](docs/BASELINE-M1.md) |
+| 判分口径 | 判分只读数据库终态与变更条数，模型结论走 `report_outcome` 结构化通道并与行数据逐字段比对 | `src/agentops/grader.py` |
+| 跨进程恢复 | 确认与写入在同一事务里落 `operations` 表；崩溃后新进程从检查点取回操作号，先查结果再决定是否重试 | [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md) |
+| 任务集质量 | 30 条任务先过不带模型的可达性自检，避免「世界根本走不到」的期望污染结论 | `scripts/check_tasks.py` |
+| 对照实验 | 五组同模型同任务同校验，唯一变量是执行机制；每题重复三次，`2/3` 的题按噪声处理 | [docs/M3-GROUPS.md](docs/M3-GROUPS.md) |
+
 ## 实验组
 
 | 组 | 机制 |
@@ -134,6 +167,7 @@ tests/              规则、守卫、负向对照的回归测试
 - [docs/BASELINE-M1.md](docs/BASELINE-M1.md)：第一份基线结果、复现出的失败类型、指标口径
 - [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md)：崩溃恢复对照（A 组 vs D 组），真进程死亡
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化与 Web 层设计
+- [docs/DEMO.md](docs/DEMO.md)：三分钟演示脚本——演示哪三段、每段讲什么、常见追问怎么答
 
 ## 下一步
 

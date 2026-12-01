@@ -1,0 +1,80 @@
+# 三分钟演示脚本
+
+目标是让看的人在三分钟内相信三件事：**判分只看事实**、**只靠状态机拦不住重复执行**、
+**机制改动带来可测量的差异**。每一段都对应仓库里真实存在、可直接重跑的命令。
+
+## 0. 先把环境跑起来（约 40 秒）
+
+```bash
+cd agentops-harness
+PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
+python -m pytest -q                                      # 35 passed
+PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
+```
+
+`run_scripted.py` 证明的是**运行时与判分器本身**是对的，与模型好坏无关。这一点先讲清楚，
+后面用真实模型得到的数字才有意义。
+
+## 1. 判分只看事实，不看模型怎么说（约 60 秒）
+
+打开 `http://127.0.0.1:8848`，选任务 `M3-06`（APP-WIKI 工单缺申请事由）、A 组、真实模型，开始。
+
+页面会在 `waiting_for_confirmation` 停下并显示服务端签发的确认内容。点「提交」。
+模型可能继续推第二步，也可能会收尾。等它结束后看右侧：
+
+- **判分**区：`FAIL`，理由 `changes=2 expected=1` / `final_status=approved expected=awaiting_approval`；
+- **陈述一致性**区：`consistent`——模型没撒谎，它确实写了两条变更；
+- **变更记录**区：两条，`operation_id` 各不相同，说明这是两次真实的业务写入，不是一次被重复统计。
+
+要讲的那句话：**这两块必须分开看。数据库对、模型也说真话，任务仍然可能是错的**——
+没人让它把工单推到 `approved`。反过来的情形同样存在：M1 里的 naive 策略写得一手好报告，
+数据库却一条都没动（见 [BASELINE-M1.md](BASELINE-M1.md)）。
+
+## 2. 状态机拦不住的那类错误（约 60 秒）
+
+回放 M1 的负向对照：
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/make_report.py   # 重算 docs/BASELINE-M1.md
+```
+
+讲这一组：写入已提交但响应超时（T-07）时，naive 策略重读工单、发现状态还是 `approved`，
+于是又提交一次 `approved → provisioning`。这次提交的**迁移合法、版本号也对**，
+所有业务规则一条都没违。真正拦住它的是运行时记住「本次运行签发过 `op_…`」，
+提交时比对不一致直接 `param_invalid`。
+
+一句话：**业务状态机防的是「走到不该走的状态」，防不住「同一件事做两遍」**。
+
+## 3. 机制改动带来可测量的差异（约 40 秒）
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --groups A,B,C,D,E --client openai \
+    --repeat 3 --out runs/m3_groups
+PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
+    --run runs/m3_groups --out docs/M3-GROUPS.md
+```
+
+打开 [M3-GROUPS.md](M3-GROUPS.md)，只看两张表：
+
+- **各组总览**：五组同模型、同任务、同工具，唯一变量是执行机制；
+- **逐题对照**：显示 `3/3` 或 `2/3`。`2/3` 说明这题不稳定，落在这种题上的组间差异要按噪声处理。
+
+要主动交代的短板：B 组（澄清注入）在早期一轮里比基线更差，因为它只对 `missing_info` 模板生效，
+却整体改变了模型的行动倾向；C 组的「前置校验」只能拦住**这一次**写入，拦不住模型换个目标再写一次。
+这些是真实结果，不修饰。
+
+## 常见追问与回答
+
+| 追问 | 回答要点 |
+| --- | --- |
+| 判分器的期望是谁定的？ | `expected` 手写在任务里；但每条都先过 `scripts/check_tasks.py`——不带模型重演一遍，证明目标可达、且被拒任务恰好被它声明的那条规则拦住 |
+| 为什么不用 LangGraph？ | 我要对照的是**执行机制**本身（澄清/校验/恢复），框架会把这几件事藏在节点里；显式状态机让每一步都能写进 `steps` 表并被判分器读到 |
+| 怎么保证组间公平？ | 五组共用同一套 `Store.apply_change` 校验与同一个 `operation_id` 守卫。一旦某组放宽保护，测的就是守护代码而不是策略 |
+| 模型有随机性怎么办？ | 每题重复三次、报通过率；`2/3` 的题标出来按噪声处理。真实模型评测不进 CI，CI 只跑脚本化回放 |
+| 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
+
+## 收尾一句话
+
+> 这个项目不是「让 Agent 能做成一件事」，而是「能说清它在什么条件下会坏、坏了之后能不能自己收场，
+> 并且把这个判断变成一条命令、一份可比较的数字」。

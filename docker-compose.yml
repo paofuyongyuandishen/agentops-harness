@@ -1,0 +1,20 @@
+services:
+  web:
+    build: .
+    image: agentops-harness:dev
+    ports:
+      - "8848:8848"
+    env_file:
+      - .env            # AGENTOPS_API_KEY / AGENTOPS_MODEL / AGENTOPS_BASE_URL，可选
+    volumes:
+      - ./runs/web:/app/runs/web   # 轨迹数据留在宿主机，容器重建不丢
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8848/api/tasks')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+# 只跑一次评测（不起服务）：
+#   docker compose run --rm web python scripts/run_eval.py \
+#       --tasks fixtures/tasks_m3.json --groups A,D --client openai \
+#       --repeat 1 --out runs/docker_smoke

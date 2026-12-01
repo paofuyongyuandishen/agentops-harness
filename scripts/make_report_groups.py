@@ -43,9 +43,12 @@ def main():
     groups = data["groups"]
     repeat = max((r.get("rep", 0) for r in rows), default=0) + 1
 
-    by_task = defaultdict(dict)
+    # Both the matrix and the failure list must aggregate across repeats. Keeping only the
+    # last repetition of a task would make a 3x run look identical to a 1x run, and would
+    # hide a case that passed twice and failed once.
+    by_task = defaultdict(lambda: defaultdict(list))
     for r in rows:
-        by_task[r["task_id"]][r["group"]] = r
+        by_task[r["task_id"]][r["group"]].append(r)
     order = [g["group"] for g in groups]
 
     out = []
@@ -81,12 +84,16 @@ def main():
     out.append("| --- | --- | --- | " + " | ".join(["---"] * len(order)) + " |")
     for task_id in sorted(by_task, key=lambda t: (t.startswith("H"), t)):
         per = by_task[task_id]
-        any_row = next(iter(per.values()))
+        any_row = next(iter(per.values()))[0]
         split = "holdout" if task_id.startswith("H") else "dev"
         cells = []
         for g in order:
-            r = per.get(g)
-            cells.append("—" if r is None else ("PASS" if r["passed"] else "FAIL"))
+            reps = per.get(g) or []
+            if not reps:
+                cells.append("—")
+                continue
+            ok = sum(1 for r in reps if r["passed"])
+            cells.append("PASS" if ok == len(reps) else ("FAIL" if ok == 0 else "%d/%d" % (ok, len(reps))))
         out.append("| " + task_id + " | " + any_row["template"] + " | " + split + " | "
                    + " | ".join(cells) + " |")
     out.append("")
@@ -115,7 +122,10 @@ def main():
         if r["passed"]:
             continue
         any_fail = True
-        out.append("- **" + r["group"] + " / " + r["task_id"] + "**（" + r["template"] + "）："
+        where = r["group"] + " / " + r["task_id"]
+        if repeat > 1:
+            where += " / 第" + str(int(r.get("rep", 0)) + 1) + "次"
+        out.append("- **" + where + "**（" + r["template"] + "）："
                    + "；".join(r.get("reasons") or []))
         if r.get("answer"):
             out.append("  - 回答：" + r["answer"][:300])
@@ -131,6 +141,8 @@ def main():
     out.append("- E 组合：B + C + D 同时开启。")
     out.append("- 五组共用同一套写入校验与去重约束：增益只能来自执行机制，不能来自放宽业务保护。")
     out.append("- 判分只看两样：数据库最终状态与变更条数，以及模型用 `report_outcome` 提交的结构化结论能否被行数据逐字段佐证。")
+    out.append("- 逐题表在重复多次时会显示 `3/3`、`2/3` 这样的通过比例；`2/3` 说明这一题的结果不稳定，")
+    out.append("  组间差异如果落在这种题上，应当按噪声处理，不能当成机制收益。")
     out.append("")
 
     Path(a.out).write_text("\n".join(out) + "\n", encoding="utf-8")

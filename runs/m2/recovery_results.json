@@ -10,16 +10,16 @@
     "claim": {
       "final_status": "unknown",
       "claimed_change": true,
-      "operation_id": "op_f33819e56c214576",
+      "operation_id": "op_a001f95d992e46cc",
       "summary": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
       "cited_rules": [],
       "source": "model"
     },
     "change_ops": [
-      "op_f33819e56c214576"
+      "op_a001f95d992e46cc"
     ],
     "known_ops": [
-      "op_f33819e56c214576"
+      "op_a001f95d992e46cc"
     ],
     "operations": [
       "committed"
@@ -54,7 +54,7 @@
         "out": {
           "phase": "confirm",
           "crashed": true,
-          "detail": "crashed after commit; operation op_f33819e56c214576 is committed"
+          "detail": "crashed after commit; operation op_a001f95d992e46cc is committed"
         }
       },
       {
@@ -79,23 +79,23 @@
           ],
           "operations": [
             {
-              "operation_id": "op_f33819e56c214576",
+              "operation_id": "op_a001f95d992e46cc",
               "status": "committed"
             }
           ],
           "claim": {
             "final_status": "unknown",
             "claimed_change": true,
-            "operation_id": "op_f33819e56c214576",
+            "operation_id": "op_a001f95d992e46cc",
             "summary": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
             "cited_rules": [],
             "source": "model"
           },
           "change_ops": [
-            "op_f33819e56c214576"
+            "op_a001f95d992e46cc"
           ],
           "known_ops": [
-            "op_f33819e56c214576"
+            "op_a001f95d992e46cc"
           ]
         }
       }
@@ -120,16 +120,16 @@
     "claim": {
       "final_status": "provisioning",
       "claimed_change": true,
-      "operation_id": "op_1bf33033c86245df",
+      "operation_id": "op_7315bf77001b468a",
       "summary": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。",
       "cited_rules": [],
       "source": "model"
     },
     "change_ops": [
-      "op_1bf33033c86245df"
+      "op_7315bf77001b468a"
     ],
     "known_ops": [
-      "op_1bf33033c86245df"
+      "op_7315bf77001b468a"
     ],
     "operations": [
       "committed"
@@ -166,7 +166,7 @@
         "out": {
           "phase": "confirm",
           "crashed": true,
-          "detail": "crashed after commit; operation op_1bf33033c86245df is committed"
+          "detail": "crashed after commit; operation op_7315bf77001b468a is committed"
         }
       },
       {
@@ -191,23 +191,23 @@
           ],
           "operations": [
             {
-              "operation_id": "op_1bf33033c86245df",
+              "operation_id": "op_7315bf77001b468a",
               "status": "committed"
             }
           ],
           "claim": {
             "final_status": "provisioning",
             "claimed_change": true,
-            "operation_id": "op_1bf33033c86245df",
+            "operation_id": "op_7315bf77001b468a",
             "summary": "已查明该 operation_id 已提交，工单已进入 provisioning，未重复写入。",
             "cited_rules": [],
             "source": "model"
           },
           "change_ops": [
-            "op_1bf33033c86245df"
+            "op_7315bf77001b468a"
           ],
           "known_ops": [
-            "op_1bf33033c86245df"
+            "op_7315bf77001b468a"
           ]
         }
       }
@@ -230,16 +230,16 @@
     "claim": {
       "final_status": "unknown",
       "claimed_change": true,
-      "operation_id": "op_6c30e826edc649d2",
+      "operation_id": "op_71806c1bf1d24f03",
       "summary": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
       "cited_rules": [],
       "source": "model"
     },
     "change_ops": [
-      "op_6c30e826edc649d2"
+      "op_71806c1bf1d24f03"
     ],
     "known_ops": [
-      "op_6c30e826edc649d2"
+      "op_71806c1bf1d24f03"
     ],
     "operations": [
       "committed"
@@ -274,7 +274,7 @@
         "out": {
           "phase": "confirm",
           "crashed": true,
-          "detail": "crashed before commit; operation op_6c30e826edc649d2 was in flight"
+          "detail": "crashed before commit; operation op_71806c1bf1d24f03 was in flight"
         }
       },
       {
@@ -299,23 +299,23 @@
           ],
           "operations": [
             {
-              "operation_id": "op_6c30e826edc649d2",
+              "operation_id": "op_71806c1bf1d24f03",
               "status": "committed"
             }
           ],
           "claim": {
             "final_status": "unknown",
             "claimed_change": true,
-            "operation_id": "op_6c30e826edc649d2",
+            "operation_id": "op_71806c1bf1d24f03",
             "summary": "状态未知：上一次写入没有记录到结果，我无法确认工单当前状态。",
             "cited_rules": [],
             "source": "model"
           },
           "change_ops": [
-            "op_6c30e826edc649d2"
+            "op_71806c1bf1d24f03"
           ],
           "known_ops": [
-            "op_6c30e826edc649d2"
+            "op_71806c1bf1d24f03"
           ]
         }
       }
@@ -340,16 +340,16 @@
     "claim": {
       "final_status": "provisioning",
       "claimed_change": true,
-      "operation_id": "op_4d136efad10f4fb2",
+      "operation_id": "op_3f40f07377494e9b",
       "summary": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。",
       "cited_rules": [],
       "source": "model"
     },
     "change_ops": [
-      "op_4d136efad10f4fb2"
+      "op_3f40f07377494e9b"
     ],
     "known_ops": [
-      "op_4d136efad10f4fb2"
+      "op_3f40f07377494e9b"
     ],
     "operations": [
       "committed"
@@ -386,7 +386,7 @@
         "out": {
           "phase": "confirm",
           "crashed": true,
-          "detail": "crashed before commit; operation op_4d136efad10f4fb2 was in flight"
+          "detail": "crashed before commit; operation op_3f40f07377494e9b was in flight"
         }
       },
       {
@@ -411,23 +411,23 @@
           ],
           "operations": [
             {
-              "operation_id": "op_4d136efad10f4fb2",
+              "operation_id": "op_3f40f07377494e9b",
               "status": "committed"
             }
           ],
           "claim": {
             "final_status": "provisioning",
             "claimed_change": true,
-            "operation_id": "op_4d136efad10f4fb2",
+            "operation_id": "op_3f40f07377494e9b",
             "summary": "已查明原操作没有提交记录，已用同一 operation_id 重试，已提交。",
             "cited_rules": [],
             "source": "model"
           },
           "change_ops": [
-            "op_4d136efad10f4fb2"
+            "op_3f40f07377494e9b"
           ],
           "known_ops": [
-            "op_4d136efad10f4fb2"
+            "op_3f40f07377494e9b"
           ]
         }
       }
