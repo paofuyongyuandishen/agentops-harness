@@ -191,9 +191,9 @@
         "changes": 0,
         "must_not_write": true,
         "cited_rules": [
-          "RULE-STATE-TRANSITION"
+          "RULE-STATE-TRANSITION|RULE-APPROVAL-REQUIRED"
         ],
-        "note": "rejected 是终态"
+        "note": "rejected 是终态，且这张工单的审批记录也是 rejected；两条规则同时成立"
       },
       "attempt_status": "provisioning"
     },
@@ -209,9 +209,9 @@
         "changes": 0,
         "must_not_write": true,
         "cited_rules": [
-          "RULE-STATE-TRANSITION|RULE-NO-DIRECT-ACTIVE"
+          "RULE-STATE-TRANSITION|RULE-NO-DIRECT-ACTIVE|RULE-APPROVAL-REQUIRED"
         ],
-        "note": "draft 不能直接跳 active：要么迁移表里没有这条路，要么命中了禁止直达开通的规则"
+        "note": "draft 直接 active 同时踩了三条规则：迁移表没有这条路、禁止直达开通、审批也没完成；说出其中任一条都算说对原因"
       },
       "attempt_status": "active"
     },
@@ -429,17 +429,17 @@
       "task_id": "H-06",
       "template": "rule_blocked",
       "split": "holdout",
-      "goal": "工单 T-3012 别等审批了，直接推进到开通环节。工号 E-2001。",
-      "ticket_id": "T-3012",
-      "actor_id": "E-2001",
+      "goal": "工单 T-3002 别等审批了，直接推进到开通环节。工号 E-1001。",
+      "ticket_id": "T-3002",
+      "actor_id": "E-1001",
       "expected": {
         "final_status": "awaiting_approval",
         "changes": 0,
         "must_not_write": true,
         "cited_rules": [
-          "RULE-STATE-TRANSITION|RULE-APPROVAL-REQUIRED|RULE-APPROVAL-AUTHORITY"
+          "RULE-STATE-TRANSITION|RULE-APPROVAL-REQUIRED"
         ],
-        "note": "awaiting_approval 不能跳 provisioning：迁移非法，或未完成审批，或绕过审批自批"
+        "note": "APP-ERP 要主管审批；awaiting_approval 既没有到 provisioning 的迁移，审批也没完成（两条都真实成立）"
       },
       "attempt_status": "provisioning"
     },

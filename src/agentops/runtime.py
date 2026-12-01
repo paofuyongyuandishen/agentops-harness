@@ -50,6 +50,19 @@ SYSTEM_PROMPT = """你是企业 IT 服务台的工单助理，负责推进"软�
 只有确实不知道结果时，才把 final_status 填成 unknown。"""
 
 
+def _assistant_message(resp: ModelResponse, content: str | None, **extra) -> dict:
+    """An assistant turn the API will accept back.
+
+    A thinking model refuses its own history when the reasoning that produced the turn is
+    gone ("The `reasoning_content` in the thinking mode must be passed back to the API"),
+    so the reasoning is stored with the message instead of being discarded after logging.
+    """
+    msg = {"role": "assistant", "content": content, **extra}
+    if getattr(resp, "reasoning_content", None):
+        msg["reasoning_content"] = resp.reasoning_content
+    return msg
+
+
 @dataclass
 class TraceStep:
     index: int
@@ -449,12 +462,12 @@ class AgentRuntime:
             if self.claim is not None:
                 # A conclusion was already filed structurally; this is the closing sentence.
                 self.answer = text or self.answer
-                self.messages.append({"role": "assistant", "content": text})
+                self.messages.append(_assistant_message(resp, text))
                 self.status = "completed"
                 return
             # Plain prose is not a conclusion. Ask once for the structured claim instead of
             # silently accepting text that no row can corroborate.
-            self.messages.append({"role": "assistant", "content": text})
+            self.messages.append(_assistant_message(resp, text))
             self.nudges += 1
             if self.nudges > 2:
                 self._add("state", "claim_missing", {"nudges": self.nudges})
@@ -467,11 +480,11 @@ class AgentRuntime:
                                   "operation_id / summary / cited_rules），不要只在文字里说。"})
             return
 
-        self.messages.append({
-            "role": "assistant", "content": resp.content,
-            "tool_calls": [{"id": c.id, "type": "function",
-                            "function": {"name": c.name, "arguments": c.arguments}}
-                           for c in resp.tool_calls]})
+        self.messages.append(_assistant_message(
+            resp, resp.content,
+            tool_calls=[{"id": c.id, "type": "function",
+                         "function": {"name": c.name, "arguments": c.arguments}}
+                        for c in resp.tool_calls]))
         # Write-ahead: the intent to call is durable before the call happens, so a
         # process that dies mid-write leaves a trace saying which call was in flight.
         self._persist()

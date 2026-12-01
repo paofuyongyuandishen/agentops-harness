@@ -10,3 +10,7 @@ pip-install-*/
 pip-build-tracker-*/
 pip-ephem-wheel-cache-*/
 *.egg-info/
+runs/*.sqlite-shm
+runs/*.sqlite-wal
+runs/web/
+runs/_webtest/

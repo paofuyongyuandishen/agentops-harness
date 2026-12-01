@@ -20,16 +20,20 @@
   提交时比对，不一致直接 `param_invalid`。
 - **确定性回放**：同一题可以用脚本化响应重放，CI 里不花 token 也能跑完整回归。
 
-## 当前状态（M1 基线已跑通）
+## 当前状态（M3 正式集）
 
 | 项 | 状态 |
 | --- | --- |
 | 启动集任务 | 8 条（覆盖 5 类情形 + 2 类故障） |
-| 脚本化全量回放 | 8/8 通过 |
-| 规则与守卫单元测试 | 16 条通过 |
+| 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
+| 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
+| 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
+| 规则与守卫单元测试 | 32 条通过 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
-| 五组对照 | 尚未跑真实模型；脚本化下组间差异按构造为零，只证明分流没写错 |
-| 真实模型基线 | 未跑，本机无模型凭据（需要 `AGENTOPS_API_KEY`） |
+| 真实模型 | `deepseek-flash`，凭据在 `.env` |
+| A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
+| A 组基线（正式集 30 条） | 30 题次 29 通过，剩下 1 例是规则引用不全，见 `docs/M3-GROUPS.md` |
+| Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；3 条接口测试通过 |
 
 ## 环境与运行
 
@@ -47,9 +51,38 @@ python -m pytest -q
 # 3) 重新生成基线报告（docs/BASELINE-M1.md）
 PYTHONIOENCODING=utf-8 python scripts/make_report.py
 
-# 4) 五组对照（需要先配置凭据，见下）：逐题结果 + 分组汇总
-PYTHONIOENCODING=utf-8 python scripts/run_eval.py --groups A,B,C,D,E --repeat 3
+# 4) 正式集的可达性自检（不需要模型凭据，秒级完成）
+PYTHONIOENCODING=utf-8 python scripts/check_tasks.py
+
+# 5) 五组对照（需要先配置凭据，见下）：逐题结果 + 分组汇总
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+    --groups A,B,C,D,E --repeat 3 --out runs/m3_groups
+
+# 6) 把上一次运行生成对照报告
+PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
+    --run runs/m3_groups --out docs/M3-GROUPS.md
 ```
+
+## 打开轨迹页（M4）
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
+# 浏览器打开 http://127.0.0.1:8848
+```
+
+页面上选一个任务、选组、选「真实模型」或「脚本化」，点开始。运行会在两种情况下暂停并把
+控制权交回页面：模型需要追问（`waiting_for_input`）、模型请求写入（`waiting_for_confirmation`）。
+暂停期间进程会退出也无妨——状态已经落库，点提交时由新进程 `from_state` 重建并继续。
+
+页面展示的是判分依据，不是模型的自述：
+
+- 判分（PASS/FAIL + 失败理由）、结构化 claim 与数据库事实的比对结论；
+- 工单最终状态与每一条变更记录（含 `operation_id`）；
+- 完整轨迹：每次模型调用、每个工具调用、每个状态事件（`operation_issued`、
+  `recovered_after_timeout`、`budget_exhausted` 等）。
+
+每个 run 用独立的数据库文件（`runs/web/<run_id>.sqlite`），因为一次运行开始前会把业务库
+重置成 fixture 快照；共用一个文件等于让后一次运行擦掉前一次的现场。
 
 > Windows 上若 `python` 指向应用商店存根，请显式使用
 > `C:/Users/<you>/AppData/Local/Programs/Python/Python312/python.exe`。
@@ -78,6 +111,7 @@ src/agentops/
   llm.py            模型客户端：OpenAI 兼容 / 脚本化 / 录制回放
   run_eval.py       真实模型评测 CLI（多组、重复次数、CSV + 汇总）
   scripted_runner.py 脚本化回放（CI 用）
+  web.py            FastAPI：POST /api/runs、GET /api/runs/{id}、POST /api/runs/{id}/input + 轨迹页
 fixtures/           业务数据、任务集、脚本化响应
 docs/               基线报告与架构说明
 tests/              规则、守卫、负向对照的回归测试
@@ -99,10 +133,11 @@ tests/              规则、守卫、负向对照的回归测试
 
 - [docs/BASELINE-M1.md](docs/BASELINE-M1.md)：第一份基线结果、复现出的失败类型、指标口径
 - [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md)：崩溃恢复对照（A 组 vs D 组），真进程死亡
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化设计
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化与 Web 层设计
 
 ## 下一步
 
 - ~~接入真实模型~~：已用 `deepseek-flash` 跑通 A 组基线（见 [docs/BASELINE-REALMODEL-A.md](docs/BASELINE-REALMODEL-A.md)）
-- M3：正式集 30 条（20 开发 + 10 留出），分别实验澄清、校验、恢复与组合，一条命令出逐题结果
-- M4：FastAPI + Web 轨迹页、Docker Compose、回放数据与实验报告
+- ~~M3：正式集 30 条（20 开发 + 10 留出），分别实验澄清、校验、恢复与组合~~：已完成，见 [docs/M3-GROUPS.md](docs/M3-GROUPS.md)
+- ~~M4：FastAPI + Web 轨迹页~~：已完成（`scripts/serve_web.py`）
+- 后续实验（本版不做）：通用插件接口、第二个业务环境、MCP 接入、模型路由

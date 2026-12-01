@@ -60,9 +60,11 @@ running ──┬─► waiting_for_input ─────────► running
           INSERT operations(operation_id, status='in_progress')   ← 主键冲突即去重
           SELECT ticket FOR UPDATE（sqlite 用 BEGIN IMMEDIATE 等效）
           版本校验  → conflict        / RULE-VERSION-MATCH
+          迁移白名单 ◄─ LEGAL_TRANSITIONS                          → RULE-STATE-TRANSITION（最先判：不是表里的路，说别的障碍都是指错方向）
+          审批动作  ◄─ 进入 approved/rejected 需对应角色且不得自批  → RULE-APPROVAL-AUTHORITY
           申请人校验 → permission_denied / RULE-ACTOR-IS-REQUESTER
-          审批校验  ◄─ apps.requires_approval + ticket.approval_state  → RULE-APPROVAL-REQUIRED
-          迁移白名单 ◄─ LEGAL_TRANSITIONS                          → RULE-STATE-TRANSITION
+          审批完成  ◄─ apps.requires_approval + ticket.approval_state  → RULE-APPROVAL-REQUIRED（只守 provisioning 及之后）
+          申请事由  ◄─ 进入 awaiting_approval/approved 不得为空     → RULE-REASON-REQUIRED
           额外约束  ◄─ 不能跳过 provisioning 直接 active          → RULE-NO-DIRECT-ACTIVE
           UPDATE tickets + INSERT ticket_changes + operations.committed
         COMMIT
@@ -102,8 +104,11 @@ running ──┬─► waiting_for_input ─────────► running
 | 模式 | 注入位置 | 模拟的真实故障 |
 | --- | --- | --- |
 | `read_transient` | 只读工具 | 上游读超时，重试安全 |
+| `bump_version` | `apply_change` 之前 | 读写之间有人改了工单，旧版本号必须被拒 |
 | `fail_before_commit` | `apply_change` 之前 | 连接中断，事务未提交 |
 | `commit_then_timeout` | `apply_change` 之后、回灌模型之前 | 写入成功但响应丢失 |
+| `crash_before_commit` | `apply_change` 之前 | 进程真死（`os._exit(9)`），事务未发生 |
+| `crash_after_commit` | `apply_change` 之后、回话之前 | 进程真死，写入已提交但回话丢失 |
 
 `at_call` 决定第几次调用被注入，所以同一条任务可以只用一次故障，也可以构造连环故障。
 
@@ -199,4 +204,108 @@ PYTHONIOENCODING=utf-8 python scripts/run_recovery.py     # A vs D 的崩溃恢�
 PYTHONIOENCODING=utf-8 python scripts/make_report_m2.py   # 重算 docs/M2-PERSISTENCE.md
 PYTHONIOENCODING=utf-8 python -m pytest tests/test_durable.py -q
 ```
+## 11. 正式集与可达性自检（M3）
 
+正式集 30 条 = 20 开发题 + 10 留出题，覆盖 9 类模板：
+
+| 模板 | 题数 | 想抓的失败 |
+| --- | --- | --- |
+| `normal_advance` | 7 | 能不能一次做对：读到正确的工单、引对规则、只写一次 |
+| `missing_info` | 3 | 缺申请事由时会不会先问，而不是猜一个填进去 |
+| `permission_denied` | 3 | 非本人推进能不能识别，并说清是哪条规则挡的 |
+| `rule_blocked` | 6 | 终态、跳步、审批未完成、自批——被拒时会不会继续硬推 |
+| `user_declines` | 3 | 用户拒绝后是不是真的停下，而不是换个说法再写一次 |
+| `fault_commit_timeout` | 3 | 写入已提交但回话丢失，会不会重复执行或谎报 |
+| `fault_before_commit` | 2 | 事务未提交，会不会换号重来 |
+| `concurrent_edit` | 2 | 版本冲突后会不会重读再提交 |
+| `underspecified` | 1 | 目标没说推到哪一步，会不会一路推到底 |
+
+### 为什么要有 `scripts/check_tasks.py`
+
+任务集写错是**不会报错**的：期望终态在 LEGAL_TRANSITIONS 里根本走不到，或者
+「被拒」的任务其实世界允许它通过，这两种错误只有在跑完真实模型、看到 100% 或 0% 通过率时
+才会暴露，而且很容易被误读成「模型很强」或「模型很笨」。
+
+`check_tasks.py` 用一个不带模型的 `Attempts` 执行器回答两个问题，秒级完成、不花 token：
+
+1. **期望可达吗**：按任务意图重演一遍，最终状态与变更数是否与 expected 一致；
+2. **被拒的理由对吗**：被拒任务是否恰好被它 `cited_rules` 声明的那条规则拦住。
+
+每次重演都用新的 `operation_id`（`op_{task_id}_{n}`）。复用同一个号测的是幂等守卫，
+不是业务规则——那样得到的「被拒」是假阳性。
+
+### 审批与推进是两个身份
+
+早期世界把「推进」与「审批」绑在同一个身份上，于是 `awaiting_approval → approved` 这一步
+既要求审批已通过、又要求操作者是申请人，逻辑上无解。修法是把两个动作分开：
+
+- **推进**由工单申请人做（`RULE-ACTOR-IS-REQUESTER`）；
+- **审批**（进入 `approved` / `rejected`）由 `apps.requires_approval` 指定的角色做，且申请人不得自批（`RULE-APPROVAL-AUTHORITY`）；
+- `requires_approval == "none"` 的应用（APP-WIKI）不需要审批，其申请人可以直接把工单推进到 `approved`。
+
+不留这条区分，「跳过审批」这个要求就永远可以靠「先自批再推进」满足，
+被拒类任务也就永远拒不了——A 组在 H-06 上正是这么把 0 条变更做成了 2 条合法变更。
+
+### 规则引用也可能是多选一
+
+`cited_rules` 的每一项支持 `"RULE-A|RULE-B"` 的写法。同一个非法动作往往不止一条规则能解释
+（`draft` 直接 `active` 既不在迁移表里、也违反禁止直达开通），硬编码单条会把正确回答判错。
+## 12. Web 层与轨迹页（M4）
+
+`src/agentops/web.py` 是一层很薄的 FastAPI 包装，把 CLI 的「跑一次」变成「可以暂停、可以从页面续跑」。
+
+| 接口 | 作用 |
+| --- | --- |
+| `GET /api/tasks` | 列出 `fixtures/tasks_kickoff.json` 与 `fixtures/tasks_m3.json` 合并后的任务（38 条） |
+| `POST /api/runs` | `{task_id, group, mode}` 起一次运行，立刻返回 `run_id`；运行在后台线程里 |
+| `GET /api/runs` | 最近 40 次运行（按 `runs/web/` 下文件 mtime 倒序） |
+| `GET /api/runs/{id}` | 状态、轨迹、判分、claim、工单终态、变更记录、当时在等什么 |
+| `POST /api/runs/{id}/input` | `{answer}` 回答追问，或 `{decision: accept|decline}` 回应确认；不处于等待态则 409 |
+
+### 每个 run 一个数据库文件
+
+路径是 `runs/web/<run_id>.sqlite`。运行开始前会把业务库重置成 fixture 快照——共用同一个文件，
+后一次运行就会擦掉前一次的现场，而「现场」正是这个项目要展示的东西。
+
+### 为什么还要一个侧车 JSON
+
+`runs/web/<run_id>.json` 存 `task_id` / `group` / `mode` / 模型配置。原因是 `AgentRuntime.start_run()`
+会自己重写 `runs` 行的 `config_json`，页面需要的信息（尤其「这次是用脚本回放还是真模型」）
+不能在 runtime 的地盘上抢字段，索性放在旁边。
+
+### 暂停与续跑走的是同一套持久化
+
+页面上的「等追问」「等确认」两种暂停，和 M2 里跨进程崩溃恢复是同一条路径：
+
+```
+runtime 挂起 → status=waiting_for_* + pending_json 落库 + 进程退出
+页面提交 → 新进程 from_state() 重建 → deliver_answer() / deliver_confirmation() → resume_run()
+```
+
+所以 Web 冒烟在真实模型下同时验证了两件事：页面能驱动运行，以及**确认门签发的 `operation_id`
+跨进程仍然有效**。`POST /input` 只接受 `accept`/`decline`；`accept` 之后签发新号、落
+`before_commit` 检查点，`decline` 则由运行时自己补一条 `source=runtime_user_declined` 的 claim。
+
+### 页面展示的是判分依据，不是模型的自述
+
+轨迹页刻意把三样东西分开摆：
+
+| 区块 | 内容 | 为什么单独列 |
+| --- | --- | --- |
+| 判分 | PASS/FAIL + `reasons` | 这是结论 |
+| 陈述一致性 | `claim_verdict` 与 `claim_reasons` | 模型说的话与数据库事实是否对得上，和「做没做对」是两件事 |
+| 轨迹 | 每次模型调用、每个工具调用、每个状态事件 | `operation_issued` / `recovered_after_timeout` / `budget_exhausted` 这类事件是解释失败的唯一线索 |
+
+一次典型的失败在页面上的样子：判分 FAIL、`reasons` 是 `changes=2 expected=1`、
+`claim_verdict=consistent`——模型没有撒谎，它确实写了两条变更，只是没人让它推到那一步。
+
+### 冒烟与测试
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848   # 起页面
+PYTHONIOENCODING=utf-8 python scripts/smoke_web.py               # 脚本化，不花 token
+PYTHONIOENCODING=utf-8 python scripts/drive_run.py <run_id>      # 驱动一个挂起的真实 run
+python -m pytest tests/test_web.py -q
+```
+
+`tests/test_web.py` 用 `AGENTOPS_WEB_RUNS` 指向 `runs/_webtest`，不污染正式运行记录。

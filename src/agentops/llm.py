@@ -27,6 +27,9 @@ class ModelResponse:
     latency_ms: int = 0
     model: str | None = None
     error: str | None = None
+    # A thinking model rejects its own conversation if the reasoning is dropped on the way
+    # back, so it is carried alongside the content rather than thrown away.
+    reasoning_content: str | None = None
 
 
 class ModelClient(Protocol):
@@ -66,6 +69,7 @@ class OpenAICompatClient:
             tokens_out=getattr(usage, "completion_tokens", 0) or 0,
             latency_ms=int((time.perf_counter() - started) * 1000),
             model=self.config.model,
+            reasoning_content=getattr(msg, "reasoning_content", None),
         )
 
 
@@ -91,6 +95,7 @@ class ScriptedClient:
                         for i, c in enumerate(entry.get("tool_calls", []))],
             tokens_in=entry.get("tokens_in", 100), tokens_out=entry.get("tokens_out", 40),
             latency_ms=0, model="scripted", error=entry.get("error"),
+            reasoning_content=entry.get("reasoning_content"),
         )
 
 
@@ -109,7 +114,8 @@ class RecordingClient:
                "tool_calls": [{"name": c.name, "arguments": c.arguments, "id": c.id}
                               for c in resp.tool_calls],
                "tokens_in": resp.tokens_in, "tokens_out": resp.tokens_out,
-               "model": resp.model, "error": resp.error}
+               "model": resp.model, "error": resp.error,
+               "reasoning_content": resp.reasoning_content}
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps({"request": messages, "response": row}, ensure_ascii=False,
                                 default=str) + "\n")
