@@ -14,3 +14,7 @@ runs/*.sqlite-shm
 runs/*.sqlite-wal
 runs/web/
 runs/_webtest/
+runs/_*
+runs/**/*.sqlite
+runs/**/*.sqlite-shm
+runs/**/*.sqlite-wal
