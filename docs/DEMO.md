@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 38 passed
+python -m pytest -q                                      # 39 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -67,10 +67,15 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
 3. **§2b 故障题上的实际代价**：这里才有真收益——D/E 组由运行时自己查原操作，
    模型少一次 `check_operation` 往返、平均少约 1.5–3.5K token。收益是**成本**，不是正确率，
    因为基线组本来就会自己去查，只是多花一趟。
+4. **§2c 辅助指标**：通过率会晃，这些不会——五组都是 0 次不必要追问、12/12 该问就问到位；
+   违规写入只有 1–3 次、全落在同一道「用户要求跳过流程」的题上；p95 延迟 11.1–14.0 秒。
+5. **§3d 开发题 vs 留出题**：留出题上五组 29–30/30，没有一组比开发题更低，
+   说明这些机制不是只对作者自己写的那 20 道题有效。
 
 要主动交代的短板（说在前面，比被问到更好）：
 
 - 这套任务集对五组都太容易，8 个模板没有区分度，机制没有可测空间；
+- 辅助指标里「该问就问了」五组都是 12/12，天花板效应同样存在，它证明的是没退步，不是机制更强；
 - C 组的「前置校验」只能拦住**这一次**写入，拦不住模型换个目标再写一次；
 - B 组（澄清注入）只对 `missing_info` 模板生效，却整体改变了模型的行动倾向，早期一轮里比基线更差。
 

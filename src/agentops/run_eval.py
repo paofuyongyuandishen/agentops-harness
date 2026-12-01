@@ -152,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
                                                           "confirmations")}}
                 row["rep"] = rep
                 row["template"] = task.template
+                row["split"] = task.split
                 row["answer"] = (outcome.answer or "")[:200]
                 row["status"] = outcome.status
                 # What the database actually holds, so a report never has to show a dash
