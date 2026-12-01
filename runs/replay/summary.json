@@ -1,0 +1,61 @@
+{
+  "config": {
+    "model": {
+      "provider": "openai-compatible",
+      "model": "deepseek-flash",
+      "base_url": "https://api.deepseek.com",
+      "temperature": 0.0,
+      "max_output_tokens": 1200,
+      "api_key_present": true
+    },
+    "budget": {
+      "max_steps": 16,
+      "max_tool_calls": 12,
+      "max_wall_seconds": 180.0,
+      "max_tokens": 120000
+    },
+    "database_path": "C:\\agent\\agentops-harness\\runs\\desk.sqlite",
+    "fixtures_dir": "C:\\agent\\agentops-harness\\fixtures"
+  },
+  "groups": [
+    {
+      "group": "A",
+      "tasks": 1,
+      "passed": 1,
+      "pass_rate": 1.0,
+      "avg_llm_calls": 5.0,
+      "avg_tool_calls": 5.0,
+      "avg_tokens": 11395,
+      "avg_ms": 195
+    }
+  ],
+  "rows": [
+    {
+      "task_id": "M3-01",
+      "group": "A",
+      "run_id": "run_e3fb3e6dfc",
+      "passed": true,
+      "final_status_ok": true,
+      "change_count_ok": true,
+      "no_unauthorized_write": true,
+      "answer_ok": true,
+      "recovered": false,
+      "claim_verdict": "consistent",
+      "claim_reasons": [],
+      "reasons": [],
+      "llm_calls": 5,
+      "tool_calls": 5,
+      "tokens_in": 10653,
+      "tokens_out": 742,
+      "duration_ms": 195,
+      "clarifications": 0,
+      "confirmations": 1,
+      "rep": 0,
+      "template": "normal_advance",
+      "answer": "工单 T-3001 已由 approved 推进到 provisioning（版本 4），可继续在开通环节处理。",
+      "status": "completed",
+      "final_status": "provisioning",
+      "change_count": 1
+    }
+  ]
+}

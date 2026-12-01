@@ -45,24 +45,33 @@ PYTHONIOENCODING=utf-8 python scripts/make_report.py   # 重算 docs/BASELINE-M1
 
 一句话：**业务状态机防的是「走到不该走的状态」，防不住「同一件事做两遍」**。
 
-## 3. 机制改动带来可测量的差异（约 40 秒）
+## 3. 对照实验：机制收益在哪里，以及它为什么测不出来（约 40 秒）
 
 ```bash
 PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
     --tasks fixtures/tasks_m3.json --groups A,B,C,D,E --client openai \
-    --repeat 3 --out runs/m3_groups
+    --repeat 3 --out runs/m3_groups3
 PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
-    --run runs/m3_groups --out docs/M3-GROUPS.md
+    --run runs/m3_groups3 --retest runs/m3_focus5/summary.json \
+    --db-dir runs/m3_groups3/_db --out docs/M3-GROUPS.md
 ```
 
-打开 [M3-GROUPS.md](M3-GROUPS.md)，只看两张表：
+打开 [M3-GROUPS.md](M3-GROUPS.md)，按顺序讲三张表：
 
-- **各组总览**：五组同模型、同任务、同工具，唯一变量是执行机制；
-- **逐题对照**：显示 `3/3` 或 `2/3`。`2/3` 说明这题不稳定，落在这种题上的组间差异要按噪声处理。
+1. **各组总览**：五组同模型、同任务、同工具、同写入校验，唯一变量是执行机制。
+   数字是 A 95.6%、B 98.9%、C 100%、D 93.3%、E 95.6%——**看起来 C 最好、D 最差**。
+2. **逐题对照 + §3c 复测**：30 道题里 26 道在五组都满分，失败只落在 4 道上。
+   把会摇摆的三道题单独再跑五遍，排序直接翻转（D 组从最差变成中游，E 组变成最好）。
+   **这才是诚实的结论：机制的可测收益小于重复运行的波动。**
+3. **§2b 故障题上的实际代价**：这里才有真收益——D/E 组由运行时自己查原操作，
+   模型少一次 `check_operation` 往返、平均少约 1.5–3.5K token。收益是**成本**，不是正确率，
+   因为基线组本来就会自己去查，只是多花一趟。
 
-要主动交代的短板：B 组（澄清注入）在早期一轮里比基线更差，因为它只对 `missing_info` 模板生效，
-却整体改变了模型的行动倾向；C 组的「前置校验」只能拦住**这一次**写入，拦不住模型换个目标再写一次。
-这些是真实结果，不修饰。
+要主动交代的短板（说在前面，比被问到更好）：
+
+- 这套任务集对五组都太容易，8 个模板没有区分度，机制没有可测空间；
+- C 组的「前置校验」只能拦住**这一次**写入，拦不住模型换个目标再写一次；
+- B 组（澄清注入）只对 `missing_info` 模板生效，却整体改变了模型的行动倾向，早期一轮里比基线更差。
 
 ## 4. 一条失败的轨迹可以不带密钥重放（约 30 秒）
 
@@ -72,7 +81,8 @@ PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
     --client replay --cassette fixtures/cassettes/M3-01.jsonl --out runs/replay
 ```
 
-同一道题，真实模型跑一次约 7 秒、1.3 万 token；重放约 0.2 秒、0 token，判分结果一致。
+同一道题，真实模型跑一次约 7 秒、1.3 万 token；重放约 0.2 秒，**没有发出任何请求**。
+报告里的 token 数是录制时记下的，不是重放消耗的——这一点要讲清楚，否则「0.2 秒跑完 1.3 万 token」听起来像假的。
 录制的文件里连「本次交换前服务端签发的 operation id」都记下来了——重放时只把**等于这个签发值**的
 id 掩成占位符（那是服务端产物），模型自己编的 id 一律照原样回放，否则会把要复现的错误一起抹掉。
 

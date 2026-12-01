@@ -22,6 +22,13 @@ jobs:
       - name: Deterministic replay of the kickoff set
         run: python scripts/run_scripted.py
 
+      - name: Replay a recorded real-model trajectory (no credentials)
+        # 证明「一条真实轨迹可以离线重演，判分结果一致」——这是可复现性的验收点。
+        run: >
+          python scripts/run_eval.py --tasks fixtures/tasks_m3.json
+          --only M3-01 --groups A --client replay
+          --cassette fixtures/cassettes/M3-01.jsonl --out runs/replay
+
   # 真实模型评测不进 PR 门禁：它花钱、有随机性，失败不代表代码坏了。
   # 需要时手动跑：
   #   python scripts/run_eval.py --tasks fixtures/tasks_m3.json \

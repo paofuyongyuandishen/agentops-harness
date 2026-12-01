@@ -32,7 +32,7 @@
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
-| A 组基线（正式集 30 条） | 30 题次 29 通过，剩下 1 例是规则引用不全，见 `docs/M3-GROUPS.md` |
+| 五组对照（正式集 30 条 × 5 组 × 3 次） | 450 题次 435 通过；组间差距落在个别不稳定题上，合并复测后按噪声处理，见 `docs/M3-GROUPS.md` |
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
 | CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |
@@ -60,10 +60,20 @@ PYTHONIOENCODING=utf-8 python scripts/check_tasks.py
 PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
     --groups A,B,C,D,E --repeat 3 --out runs/m3_groups
 
-# 6) 把上一次运行生成对照报告
+# 6) 把上一次运行生成对照报告（--retest 附上重跑不稳定题的那次，--db-dir 统计步级代价）
 PYTHONIOENCODING=utf-8 python scripts/make_report_groups.py \
-    --run runs/m3_groups --out docs/M3-GROUPS.md
+    --run runs/m3_groups3 --retest runs/m3_focus5/summary.json \
+    --db-dir runs/m3_groups3/_db --out docs/M3-GROUPS.md
+
+# 7) 回放一条录制好的真实轨迹（不需要模型凭据，约 0.2 秒）
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+    --only M3-01 --groups A --client replay \
+    --cassette fixtures/cassettes/M3-01.jsonl --out runs/replay
 ```
+
+第 7 条是「可复现」的落地形态：录制文件里连「本次交换前服务端签发的 operation id」都记下来了，
+重放时只把**等于该签发值**的 id 掩成占位符（那是服务端产物），模型自己编的 id 一律照原样回放。
+CI 门禁只跑脚本与这类回放，不跑真实模型。
 
 ## 打开轨迹页（M4）
 
@@ -150,7 +160,7 @@ tests/              规则、守卫、负向对照的回归测试
 | 判分口径 | 判分只读数据库终态与变更条数，模型结论走 `report_outcome` 结构化通道并与行数据逐字段比对 | `src/agentops/grader.py` |
 | 跨进程恢复 | 确认与写入在同一事务里落 `operations` 表；崩溃后新进程从检查点取回操作号，先查结果再决定是否重试 | [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md) |
 | 任务集质量 | 30 条任务先过不带模型的可达性自检，避免「世界根本走不到」的期望污染结论 | `scripts/check_tasks.py` |
-| 对照实验 | 五组同模型同任务同校验，唯一变量是执行机制；每题重复三次，`2/3` 的题按噪声处理 | [docs/M3-GROUPS.md](docs/M3-GROUPS.md) |
+| 对照实验 | 五组同模型同任务同校验，唯一变量是执行机制；每题重复三次，不稳定的题再单独重跑五次，排序仍会翻转 | [docs/M3-GROUPS.md](docs/M3-GROUPS.md) |
 
 ## 实验组
 
@@ -168,6 +178,7 @@ tests/              规则、守卫、负向对照的回归测试
 
 - [docs/BASELINE-M1.md](docs/BASELINE-M1.md)：第一份基线结果、复现出的失败类型、指标口径
 - [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md)：崩溃恢复对照（A 组 vs D 组），真进程死亡
+- [docs/M3-GROUPS.md](docs/M3-GROUPS.md)：五组对照的逐题结果、故障题上的步级代价、以及复测对排序的推翻
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化与 Web 层设计
 - [docs/DEMO.md](docs/DEMO.md)：三分钟演示脚本——演示哪三段、每段讲什么、常见追问怎么答
 - [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md)：项目复盘——被现实推翻的五个判断，以及这份数据**不能**证明什么

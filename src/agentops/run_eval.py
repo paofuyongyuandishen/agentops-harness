@@ -93,7 +93,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cassette")
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--out", default=str(PROJECT_ROOT / "runs" / "report"))
-    ap.add_argument("--only", default=None, help="single task id")
+    ap.add_argument("--only", default=None,
+                    help="one task id, or several separated by commas")
     ap.add_argument("--split", default="all", choices=["all", "dev", "holdout"],
                     help="restrict to the development set or the held-out set")
     args = ap.parse_args(argv)
@@ -105,7 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.split != "all":
         tasks = [t for t in tasks if t.split == args.split]
     if args.only:
-        tasks = [t for t in tasks if t.task_id == args.only]
+        wanted = {t.strip() for t in args.only.split(",") if t.strip()}
+        tasks = [t for t in tasks if t.task_id in wanted]
     groups = [g.strip().upper() for g in args.groups.split(",") if g.strip()]
 
     out_dir = Path(args.out)
