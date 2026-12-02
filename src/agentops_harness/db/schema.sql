@@ -5,9 +5,6 @@
 -- itself (a ticket, a claim); a `person` is whoever requests or approves it. The software
 -- access world calls these apps, tickets and employees, and the expense world calls them
 -- cost centres, claims and staff -- the storage says neither.
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS resources (
     resource_id       TEXT PRIMARY KEY,
     name              TEXT NOT NULL,

@@ -15,18 +15,18 @@
 
 ## 本地跑通
 
-没有网络也能跑完整套：只依赖标准库 + `pydantic`。
+安装开发依赖后，以下检查无需模型凭据。
 
 ```bash
-python -m pytest -q                                                # 119 passed
+python -m pip install -e ".[dev,web]"
+python -m pytest -q
 python scripts/run_scripted.py                                     # 8/8，不花 token
 python scripts/check_tasks.py                                      # 30 题可达性自检
 python scripts/check_tasks.py fixtures/tasks_expense.json          # 第二个业务 11 题
 python -m examples.booking.run                                     # 仓库外 Agent 八个场景（7/8，X-07 按设计不通过）
 ```
 
-真实模型与 Web 页面是可选的：前者要 `.env` 里的凭据（见 `.env.example`），
-后者要 `pip install -e ".[web]"`。CI 只跑上面这些不花 token 的步骤。
+`python scripts/smoke_wheel.py --wheel-dir dist` 会从源码构建 wheel，在临时目录安装并通过 CLI 回放和 HTTP 恢复验收，再把验证通过的 wheel 放进 `dist`。CI 也执行相同的安装验收。构建所需依赖由 Python 包索引提供。真实模型实验可使用 `.env.example` 配置凭据。
 
 提交前请顺手跑一遍 `git ls-files | while read f; do a=$(git rev-parse HEAD:"$f"); b=$(git hash-object "$f"); [ "$a" != "$b" ] && echo "DIFF $f"; done`：
 这台机器上出现过 git 的 stat 缓存认为文件没变、而工作区内容其实已经改了的情况，

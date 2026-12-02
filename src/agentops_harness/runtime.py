@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from .config import Budget
 from .domain import WriteRequest
-from .errors import ErrorClass
+from .errors import DomainError, ErrorClass
 from .llm import ModelClient, ModelResponse, ToolCall
 from .ports import LedgerWorld
 from .tasks import Fault, TaskSpec
@@ -239,46 +239,64 @@ class AgentRuntime:
                     continue
                 name = call["function"]["name"]
                 if (name == self.domain.tool_names["act"] and self.issued_operation
-                        and self.group in ("D", "E")):
-                    op = self.store.get_operation(self.issued_operation) or {}
-                    if op.get("status") != "committed":
-                        # The operation record is written in the same transaction as the
-                        # business change, so "no committed record" is not a guess: this
-                        # write did not land. The same id is therefore still unused and
-                        # safe to replay, which is exactly what the model is told.
-                        self._add("state", "recovered_operation_absent",
-                                  {"operation_id": self.issued_operation,
-                                   "operation_status": op.get("status")})
-                        self.messages.append({"role": "tool", "tool_call_id": call["id"],
-                                              "content": json.dumps({
-                                                  "ok": False, "recovered": True,
-                                                  "error_class": "not_committed",
-                                                  "retryable": True,
-                                                  "message": "上一进程在提交前中断。已查明该 "
-                                                             "operation_id 没有提交记录，"
-                                                             "可用同一 id 重试。",
-                                                  "operation_id": self.issued_operation},
-                                                  ensure_ascii=False)})
+                        and (self.group in ("D", "E") or self.status == "waiting_for_reconciliation"
+                             or getattr(self.store, "operation_absence_is_final", False) is not True)):
+                    try:
+                        args = json.loads(call["function"]["arguments"])
+                    except (TypeError, ValueError):
+                        args = None
+                    if (isinstance(args, dict)
+                            and args.get("operation_id") == self.issued_operation):
+                        if not self._reconcile_dangling_write(call["id"]):
+                            return
                         continue
-                    self._add("state", "recovered_after_resume",
-                              {"operation_id": self.issued_operation,
-                               "result": op.get("result")})
-                    self.messages.append({"role": "tool", "tool_call_id": call["id"],
-                                          "content": json.dumps({
-                                              "ok": True, "recovered": True,
-                                              "message": "上一进程提交后中断；已查明该 "
-                                                         "operation_id 已提交，结果如下，"
-                                                         "请勿重复提交。",
-                                              "result": op.get("result")},
-                                              ensure_ascii=False)})
-                    self._clear_confirmation()
-                    continue
                 self._add("state", "unresolved_call", {"name": name, "call_id": call["id"]})
                 self.messages.append({"role": "tool", "tool_call_id": call["id"],
                                       "content": json.dumps({
                                           "ok": False, "error_class": "unknown",
                                           "message": "上一次调用没有记录到结果，状态未知。"},
                                           ensure_ascii=False)})
+
+    def _reconcile_dangling_write(self, call_id: str) -> bool:
+        operation_id = self.issued_operation
+        try:
+            op = self.store.get_operation(operation_id)
+        except (DomainError, OSError):
+            op = {}  # Unavailable, distinct from an authoritative absence.
+
+        if op and op.get("operation_id") == operation_id and op.get("status") == "committed":
+            payload = {"ok": True, "result": op.get("result"),
+                       "message": "已查明该操作已提交，请勿重复提交。"}
+            event = "recovered_after_resume"
+            self._clear_confirmation()
+        elif op and op.get("operation_id") == operation_id and op.get("status") == "failed":
+            payload = {**(op.get("error") or {}), "ok": False, "retryable": False}
+            event = "recovered_operation_failed"
+            self._clear_confirmation()
+        elif op is None and getattr(self.store, "operation_absence_is_final", False) is True:
+            payload = {"ok": False, "error_class": "not_committed", "retryable": True,
+                       "message": "已查明该操作未提交，可用同一 ID 重试。"}
+            event = "recovered_operation_absent"
+        else:
+            self._wait_for_reconciliation()
+            return False
+
+        self.status = "running"
+        self.answer = None
+        self._add("state", event, {"operation_id": operation_id,
+                                  "operation_status": (op or {}).get("status"),
+                                  "result": payload.get("result")})
+        self.messages.append({"role": "tool", "tool_call_id": call_id,
+                              "content": json.dumps({**payload, "recovered": True,
+                                                     "operation_id": operation_id},
+                                                    ensure_ascii=False)})
+        return True
+
+    def _wait_for_reconciliation(self) -> None:
+        if self.status != "waiting_for_reconciliation":
+            self.status = "waiting_for_reconciliation"
+            self.answer = "写入结果未知，请人工核对。可重新查询原操作。"
+            self._add("state", "waiting_for_reconciliation", {"operation_id": self.issued_operation})
 
     def deliver_answer(self, text: str) -> None:
         if not self.pending or self.pending.get("kind") != "ask_user":
@@ -851,6 +869,10 @@ class AgentRuntime:
                                                             ensure_ascii=False)})
             return
 
+        if self.durable and not result.ok and result.error_class in (ErrorClass.UNKNOWN, ErrorClass.PARTIAL):
+            # Keep this tool call unanswered until a lookup can settle the attempt.
+            self._wait_for_reconciliation()
+            return
         self._record_tool(call, result)
         self._clear_confirmation()
 

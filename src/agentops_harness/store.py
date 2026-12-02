@@ -19,14 +19,12 @@ from .domain import Problem, WriteRequest  # re-exported: one import site for ca
 from .errors import DomainError, ErrorClass, RETRYABLE
 
 SCHEMA_PATH = Path(__file__).with_name("db") / "schema.sql"
+SCHEMA_VERSION = 1
 
 # The simulated world: rebuilt from a fixture on every run.
 _WORLD_TABLES = ("changes", "operations", "records", "people", "resources", "policies")
-# What each world table must look like for this engine. A database written by an older
-# version has tables with the same names and different columns, and SQLite will happily
-# keep them: the first write then fails with "no column named record_id", which reads like
-# a code bug rather than a stale file. So the shape is checked, not assumed.
-_WORLD_COLUMNS = {
+# Required columns of existing tables before additive migrations.
+_REQUIRED_COLUMNS = {
     "resources": {"resource_id", "name", "requires_approval", "attributes_json"},
     "people": {"person_id", "name", "title", "department", "role"},
     "records": {"record_id", "resource_id", "actor_id", "status", "approval_state",
@@ -37,6 +35,11 @@ _WORLD_COLUMNS = {
                    "expected_version", "actor_id", "status", "result_json", "error_json",
                    "created_at", "finished_at"},
     "policies": {"rule_id", "title", "body", "applies_to"},
+    "runs": {"run_id", "grp", "task_id", "status", "model", "config_json",
+             "messages_json", "steps_json", "created_at", "updated_at"},
+    "steps": {"id", "run_id", "step_index", "kind", "name", "payload", "error_class",
+              "latency_ms", "tokens_in", "tokens_out"},
+    "checkpoints": {"id", "run_id", "label", "state_json", "created_at"},
 }
 # A run's own history: never rewritten by loading a fixture, only by a full reset.
 _EVIDENCE_TABLES = ("steps", "checkpoints", "runs")
@@ -47,6 +50,9 @@ def _now() -> str:
 
 
 class Store:
+    # The local operation receipt and business write commit in the same transaction.
+    operation_absence_is_final = True
+
     def __init__(self, path: str | Path, slug: str | None = None):
         self.path = path
         self.conn = sqlite3.connect(str(path), isolation_level=None,
@@ -60,46 +66,40 @@ class Store:
 
     # -- schema -----------------------------------------------------------
     def ensure_schema(self) -> None:
-        self._drop_stale_world()
-        self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        self._migrate()
-
-    def _drop_stale_world(self) -> None:
-        """Drop anything the engine no longer owns, and any world table whose columns
-        have moved on. There is no column migration worth writing from "tickets" to
-        "records": the world is rebuilt from a fixture on every run, so a dropped table
-        loses nothing a fixture cannot restore. The evidence tables (runs, steps,
-        checkpoints) are never dropped -- they are the recorded history, and they get
-        additive migrations instead."""
-        keep = set(_EVIDENCE_TABLES) | set(_WORLD_TABLES)
-        rows = self.conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-        doomed = []
-        for row in rows:
-            name = row["name"]
-            if name.startswith("sqlite_"):
-                continue
-            if name not in keep:
-                doomed.append(name)
-                continue
-            want = _WORLD_COLUMNS.get(name)
-            if want is None:
-                continue
-            have = {c["name"] for c in
-                    self.conn.execute(f"PRAGMA table_info({name})").fetchall()}
-            if not want <= have:
-                doomed.append(name)
-        if not doomed:
+        if self.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION:
             return
-        # Foreign keys are enforced, so a legacy table that other legacy tables point at
-        # cannot be dropped in arbitrary order. Turning the pragma off for the duration is
-        # what SQLite documents for exactly this: no cascade, no partial world.
-        self.conn.execute("PRAGMA foreign_keys = OFF")
+        self.conn.execute("BEGIN IMMEDIATE")
         try:
-            for name in doomed:
-                self.conn.execute(f"DROP TABLE IF EXISTS {name}")
-        finally:
-            self.conn.execute("PRAGMA foreign_keys = ON")
+            version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+            if version > SCHEMA_VERSION:
+                raise RuntimeError(f"Unsupported database schema version {version}; "
+                                   f"this build supports up to {SCHEMA_VERSION}.")
+            if version == 0:
+                self._validate_legacy_schema()
+                statement = ""
+                for line in SCHEMA_PATH.read_text(encoding="utf-8").splitlines(keepends=True):
+                    statement += line
+                    if sqlite3.complete_statement(statement):
+                        self.conn.execute(statement)
+                        statement = ""
+                if statement.strip():
+                    raise RuntimeError("Incomplete statement in bundled database schema.")
+                self._migrate()
+                self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            self.conn.commit()
+        except BaseException:
+            self.conn.rollback()
+            raise
+
+    def _validate_legacy_schema(self) -> None:
+        for table, required in _REQUIRED_COLUMNS.items():
+            columns = self.conn.execute(f"PRAGMA table_info({table})").fetchall()
+            if columns:
+                missing = required - {column["name"] for column in columns}
+                if missing:
+                    raise RuntimeError(f"Incompatible database table {table}: missing "
+                                       f"{', '.join(sorted(missing))}. Open it with its original "
+                                       "version to export the data, or use a fresh database file.")
 
     def _migrate(self) -> None:
         """Additive only: an older database keeps its runs, gains the new columns."""

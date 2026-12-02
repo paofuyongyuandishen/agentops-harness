@@ -8,8 +8,15 @@ interfaces, one of these tests fails.
 """
 from __future__ import annotations
 
+import json
+import os
+import subprocess
 import sys
+from dataclasses import asdict
+from http.client import RemoteDisconnected
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -19,10 +26,12 @@ sys.path.insert(0, str(ROOT))
 from agentops_harness import AgentRuntime, Expected, TaskSpec, serves_both  # noqa: E402
 from agentops_harness.domain import WriteRequest  # noqa: E402
 from agentops_harness.grader import grade  # noqa: E402
+from agentops_harness.recovery import LANDED, UNRESOLVED  # noqa: E402
 from agentops_harness.scripted_runner import (  # noqa: E402
     PendingAwareScriptedClient, attach_issued_hook)
 
 from examples.booking.domain import DOMAIN, TOOLS, check_rules  # noqa: E402
+from examples.booking.http_world import HttpBookingWorld, serve_booking  # noqa: E402
 from examples.booking.ledger import JsonLedger, RemoteAgent  # noqa: E402
 from examples.booking.world import RemoteBookingWorld  # noqa: E402
 
@@ -158,6 +167,40 @@ def test_an_answer_that_never_arrives_is_recovered_by_asking_the_world(tmp_path)
     assert verdict.passed, verdict.reasons
 
 
+def test_approved_http_booking_is_verified_after_a_lost_reply(tmp_path):
+    service = _world(tmp_path, lose_response_at=1)
+    task = _task()
+    with serve_booking(service) as url:
+        world = HttpBookingWorld(url)
+        agent = RemoteAgent(world, JsonLedger(tmp_path / "http-ledger.json"))
+        client = PendingAwareScriptedClient([
+            {"tool_calls": [_propose()]},
+            {"tool_calls": [_propose()]},
+            {"tool_calls": [_claim()]},
+        ])
+        runtime = AgentRuntime(agent, client, task, group="D", run_id="run_http",
+                               durable=True, deterministic_ids=True)
+        attach_issued_hook(runtime, client)
+
+        assert runtime.run().status == "waiting_for_confirmation"
+        assert service.writes == 0
+        runtime.deliver_confirmation("accept")
+        issued = runtime.issued_operation
+        outcome = runtime.resume_run()
+
+        verifier = HttpBookingWorld(url)
+        verdict = grade(verifier, task, outcome)
+        snapshot = verifier.snapshot_state("B-1")
+        assert verifier.get_operation(issued)["status"] == "committed"
+
+    assert outcome.status == "completed", outcome.answer
+    assert verdict.passed, verdict.reasons
+    assert service.writes == 1
+    assert snapshot["record"]["status"] == "confirmed"
+    assert [change["operation_id"] for change in snapshot["changes"]] == [issued]
+    assert [note["verdict"] for note in world.resolver.reconciliations] == [LANDED]
+
+
 def test_a_lookup_that_cannot_answer_does_not_become_a_second_write(tmp_path):
     # An unknown answer is not a success, and it is not permission to write again.
     # The honest ending is "unknown": the run is graded inconclusive, not passed.
@@ -173,6 +216,100 @@ def test_a_lookup_that_cannot_answer_does_not_become_a_second_write(tmp_path):
     assert len(agent.world.changes) == 1
     assert verdict.claim_verdict == "inconclusive"
     assert not verdict.passed
+
+
+def test_http_booking_with_no_receipt_stays_unknown(tmp_path):
+    service = _world(tmp_path, lose_response_at=1, blind_lookup=True)
+    with serve_booking(service) as url:
+        world = HttpBookingWorld(url)
+        agent = RemoteAgent(world, JsonLedger(tmp_path / "http-ledger.json"))
+        _, verdict = _run(agent, _task(), [
+            [_propose()], [_propose()], [_claim(status="unknown", changed=False, op="")],
+        ])
+        assert world.snapshot_state("B-1")["record"]["status"] == "confirmed"
+
+    assert service.writes == 1
+    assert verdict.claim_verdict == "inconclusive"
+    assert not verdict.passed
+    assert [note["verdict"] for note in world.resolver.reconciliations] == [UNRESOLVED]
+
+
+def _http_worker(phase, url, ledger_path):
+    class CrashOnLostReply(HttpBookingWorld):
+        def apply_change(self, req):
+            try:
+                return self._request("/change", **asdict(req))
+            except RemoteDisconnected:
+                os._exit(9)
+
+    ledger = JsonLedger(Path(ledger_path))
+    world = CrashOnLostReply(url) if phase == "confirm" else HttpBookingWorld(url)
+    agent = RemoteAgent(world, ledger)
+    task = _task()
+    script = [{"tool_calls": [call]} for call in (_propose(), _propose(), _claim())]
+    if phase == "start":
+        client = PendingAwareScriptedClient(script)
+        runtime = AgentRuntime(agent, client, task, run_id="run_http", durable=True)
+        attach_issued_hook(runtime, client)
+        outcome = runtime.run()
+    else:
+        snap = ledger.load_state("run_http")
+        if phase == "resume":
+            script[-1]["tool_calls"] = [_claim(op=snap["state"]["issued_operation"])]
+        client = PendingAwareScriptedClient(script, start_index=snap["state"]["llm_calls"])
+        runtime = AgentRuntime.from_state(agent, client, task, snap)
+        attach_issued_hook(runtime, client)
+        if phase in ("confirm", "confirm-live"):
+            runtime.deliver_confirmation("accept")
+        outcome = runtime.resume_run()
+    verdict = grade(world, task, outcome)
+    print(json.dumps({"status": outcome.status, "answer": outcome.answer,
+                      "passed": verdict.passed, "reasons": verdict.reasons}))
+
+
+@pytest.mark.parametrize("crash", [True, False], ids=["process-death", "live-timeout"])
+def test_http_booking_reconciles_the_same_operation_across_process_death(tmp_path, crash):
+    service = _world(tmp_path, lose_response_at=1)
+    ledger_path = tmp_path / "crash-ledger.json"
+    with serve_booking(service) as url:
+        def phase(name, expected_exit=0):
+            result = subprocess.run([sys.executable, __file__, name, url, str(ledger_path)],
+                                    capture_output=True, encoding="utf-8", timeout=15)
+            assert result.returncode == expected_exit, result.stdout + result.stderr
+            return json.loads(result.stdout) if expected_exit == 0 else None
+
+        assert phase("start")["status"] == "waiting_for_confirmation"
+        service.blind_lookup = True
+        if crash:
+            phase("confirm", expected_exit=9)
+        else:
+            assert phase("confirm-live")["status"] == "waiting_for_reconciliation"
+        issued = JsonLedger(ledger_path).load_state("run_http")["state"]["issued_operation"]
+        assert issued and service.writes == 1
+
+        for _ in range(2):
+            outcome = phase("resume")
+            assert outcome["status"] == "waiting_for_reconciliation"
+            assert "结果未知" in outcome["answer"]
+            snap = JsonLedger(ledger_path).load_state("run_http")
+            assert snap["state"]["issued_operation"] == issued
+            assert snap["state"]["llm_calls"] == 2
+            assert service.writes == 1
+
+        service.blind_lookup = False
+        receipt = service.operations.pop(issued)
+        assert phase("resume")["status"] == "waiting_for_reconciliation"
+        assert service.writes == 1, "a temporarily missing receipt is not permission to retry"
+        service.operations[issued] = receipt
+        outcome = phase("resume")
+        assert outcome["status"] == "completed" and outcome["passed"], outcome
+        assert service.writes == 1
+        assert HttpBookingWorld(url).get_operation(issued)["status"] == "committed"
+
+
+# Each crash-test phase starts a clean interpreter against the same HTTP server and ledger.
+if __name__ == "__main__":
+    _http_worker(*sys.argv[1:])
 
 
 def test_the_world_refuses_by_returning_a_refusal_not_by_raising(tmp_path):

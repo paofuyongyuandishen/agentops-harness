@@ -1,5 +1,7 @@
 # AgentOps Harness
 
+已有自己的 Agent 循环时，可以只接入持久化写入执行器。参见 [LangChain 工单示例与跨进程对照](docs/LANGCHAIN-PILOT.md)。
+
 一个可回放的 Agent 运行时 + 可靠性评测实验台。
 
 发行名 `agentops-harness`，导入名 `agentops_harness`（两个名字不同是有意的：PyPI 上 `agentops` 已被占用，
@@ -48,7 +50,7 @@
 | 重复运行的稳定性（pass^k） | `--repeat k` 之后的报告同时给 `pass_at_1`、`pass^k`（k 次全过才算过）、`unstable_tasks` 与 `incomplete_tasks`；跑不满 k 次报「没测」而不是 0。实跑 deepseek-flash 24 题 × 3 次：`pass_at_1` 0.875、`pass^k` 0.875、`unstable_tasks` 为空——三次逐题一致，失败全在 T-03 且原因一字不差，说明那是稳定的错法而不是抖动，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.21 |
 | 版本守卫归属（ShiftGuard） | 版本号由运行时在用户确认那一刻读下并跨进程带走，写入规则读的是运行时的读数，不是模型报的数字，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.22 |
 | 守卫究竟该读什么（`scripts/measure_guard_precision.py`） | 自己量了一遍：把版本号当守卫，desk 世界 29 个提案 × 8 种竞态里放过 9 次「不 bump 版本的推进」，同时无谓拦掉 87 次（用户批准的那一步其实还在）；`runtime-held` 与「模型自报」数字**完全相同**，论文里 0 对 4.9% 的差距在这套世界里不成立。改成读决策事实（`held_facts`）后不安全落地 0、批准态落地 116，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.24 |
-| 外部基准（UndoBench 12 题 TEST） | 插进别人写的基准跑恢复层：CRSR 25%（`naive` 基线）→ 100%、DER 66.7% → 0；消融显示读回救回 8 题、意图键救回另外 2 题，两者覆盖的题不重叠，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.25 |
+| 外部基准（UndoBench 12 题 TEST） | 收紧恢复证据后，组合仍为 CRSR 100% / DER 0%，其中 3 次丢失回执保留为结果未知。四组复跑及历史对照见 [恢复实验记录](docs/RETROSPECTIVE.md#收紧恢复证据后的复跑) |
 | 从 wheel 安装后（M3 补） | `pip install agentops-harness` 之后从仓库外跑 `agentops-harness eval` 能找到世界文件（`AGENTOPS_HOME` > 仓库根 > 当前目录；任务文件旁边优先），`--tasks` 指错时明确报路径并退出 2，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.23 |
 | 公开 alpha 的默认值（M3） | 发行名 `agentops-harness` / 导入名 `agentops_harness`、`pyproject.toml` + MIT 许可证、录制默认脱敏（自由文本换成长度，工具参数原文保留）、轨迹页只监听本机（容器需显式 `--allow-public`），见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19、§2.20 |
 | CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |
@@ -129,6 +131,10 @@ PYTHONIOENCODING=utf-8 python -m examples.booking.run
 第 7 条是「可复现」的落地形态：录制文件里连「本次交换前服务端签发的 operation id」都记下来了，
 重放时只把**等于该签发值**的 id 掩成占位符（那是服务端产物），模型自己编的 id 一律照原样回放。
 CI 门禁只跑脚本与这类回放，不跑真实模型。
+
+运行 `python -m pytest -q tests/test_external_agent.py -k http_booking` 可验证预订示例的真实 HTTP 链路。服务在批准后的写入完成时断开连接，独立客户端按操作 ID 核对结果。测试也会在写入后终止 Agent 进程，并从同一账本启动新进程。查不到回执时，持久化运行进入 `waiting_for_reconciliation`。调用 `AgentRuntime.from_state(...).resume_run()` 可重新查询原操作，只有拿到明确结果才继续模型对话。
+
+发布前可运行 `python scripts/smoke_wheel.py`。它在临时虚拟环境中安装 wheel，在仓库外运行 CLI 回放和 HTTP 恢复用例。安装依赖需要可用的 Python 包索引，示例无需模型凭据。
 
 ### 显式目标约束
 

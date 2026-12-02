@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from agentops_harness.recovery import (
-    ALREADY, LANDED, RECOGNISED, RETRY_KEYED, RETRY_UNPROVEN, ReadBackResolver,
+    ALREADY, LANDED, RECOGNISED, RETRY_KEYED, UNRESOLVED, ReadBackResolver,
     drift, flatten, intent_key,)
 
 
@@ -28,18 +28,22 @@ class Ledger:
     def __init__(self):
         self.rows = {"charge_1": "pending"}
         self.writes = 0
+        self.receipts = {}
         self.lose_next_reply = False
 
     def state(self):
         return {"rows": dict(self.rows), "total": len(self.rows)}
 
-    def charge(self, amount):
+    def charge(self, amount, operation_id=None):
         self.writes += 1
         self.rows[f"charge_{len(self.rows) + 1}"] = f"{amount} cents"
+        result = {"charged": amount}
+        if operation_id is not None:
+            self.receipts[operation_id] = result
         if self.lose_next_reply:
             self.lose_next_reply = False
             raise ConnectionResetError("connection reset by peer")
-        return {"charged": amount}
+        return result
 
 
 class BlindGateway(Ledger):
@@ -54,6 +58,7 @@ class BlindGateway(Ledger):
         replay = idempotency_key in seen
         seen.add(idempotency_key)
         self.seen = seen
+        self.keys = [*getattr(self, "keys", []), idempotency_key]
         if replay:
             return {"charged": amount, "idempotent_replay": True}
         if self.lose_next_reply:
@@ -68,15 +73,17 @@ def test_a_lost_reply_after_the_write_lands_is_not_sent_again():
     world.lose_next_reply = True
 
     resolution = resolver.run(intent="charge|1", tool_name="charge",
-                              invoke=world.charge, args=(100,))
+                              invoke=world.charge, args=(100, "charge|1"),
+                              lookup_commit=world.receipts.get)
 
     assert resolution.verdict == LANDED
     assert resolution.resolved is True
+    assert resolution.result == {"charged": 100}
     assert world.writes == 1, "the write landed once; re-sending would charge twice"
     assert "rows.charge_2" in resolution.moved
 
 
-def test_without_a_read_back_the_same_failure_becomes_a_duplicate():
+def test_without_evidence_an_ambiguous_write_is_not_resent():
     world = Ledger()
     resolver = ReadBackResolver(read_state=None)
     world.lose_next_reply = True
@@ -84,28 +91,31 @@ def test_without_a_read_back_the_same_failure_becomes_a_duplicate():
     resolution = resolver.run(intent="charge|1", tool_name="charge",
                               invoke=world.charge, args=(100,))
 
-    assert world.writes == 2, "this is the duplicate the read-back exists to prevent"
-    assert resolution.verdict == "success"
-    assert [n["verdict"] for n in resolver.reconciliations] == [RETRY_UNPROVEN]
+    assert resolution.verdict == UNRESOLVED
+    assert not resolution.resolved
+    assert resolver.run(intent="charge|1", tool_name="charge",
+                        invoke=world.charge, args=(100,)) == resolution
+    assert world.writes == 1
 
 
-def test_a_write_that_never_landed_is_retried_and_lands():
+def test_unrelated_drift_is_not_a_commit_receipt():
     world = Ledger()
     resolver = ReadBackResolver(read_state=world.state)
-    calls = {"n": 0}
-    original = world.charge
+    calls = []
 
-    def flaky(amount):
-        calls["n"] += 1
-        if calls["n"] == 1:
-            raise ConnectionResetError("connection reset by peer")
-        return original(amount)
+    def unrelated_write(amount):
+        calls.append(amount)
+        world.rows["unrelated"] = "changed"
+        raise ConnectionResetError("connection reset by peer")
 
     resolution = resolver.run(intent="charge|2", tool_name="charge",
-                              invoke=flaky, args=(100,))
+                              invoke=unrelated_write, args=(100,),
+                              lookup_commit=world.receipts.get)
 
-    assert resolution.result == {"charged": 100}
-    assert world.writes == 1
+    assert resolution.verdict == UNRESOLVED
+    assert "rows.unrelated" in resolution.moved
+    assert calls == [100]
+    assert world.writes == 0
 
 
 def test_a_gateway_with_no_readable_state_is_recovered_by_the_intent_key():
@@ -118,6 +128,7 @@ def test_a_gateway_with_no_readable_state_is_recovered_by_the_intent_key():
                               accepts_key=True)
 
     assert gateway.writes == 2, "the retry still travels; only the far side can settle it"
+    assert len(gateway.seen) == 1 and gateway.keys[0] == gateway.keys[1]
     assert resolution.verdict == RECOGNISED
     assert resolution.replayed is True
     assert [n["verdict"] for n in resolver.reconciliations] == [RETRY_KEYED, RECOGNISED]

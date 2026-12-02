@@ -305,10 +305,7 @@ src/agentops_harness/domains/expense.py 报销单：6 个状态、9 条规则、
 `tests/test_second_domain.py` 断言两个领域查不到对方的记录、两组规则 id 没有交集。
 详见 `docs/RETROSPECTIVE.md` §2.14。
 
-改表名的代价：磁盘上上一版的库文件里有同名但不同列的表（`CREATE TABLE IF NOT EXISTS` 不会改它）
-和指向旧表的外键。`Store.ensure_schema()` 先用 `PRAGMA table_info` 比对必需列，缺列即 DROP，
-整体包在 `PRAGMA foreign_keys = OFF` / `finally` 恢复里；证据表 `runs` / `steps` / `checkpoints` 不动——
-世界可以重建，实验记录不行。
+Harness 使用专用 SQLite 文件，通过 `PRAGMA user_version` 标记 schema 版本。`Store.ensure_schema()` 在一个事务内检查无版本标记的库、补齐兼容列并标记版本 1，保留运行记录、业务行和扩展表。缺少必需列或版本更新的数据库会报错。处理不兼容的旧库时，使用原版本导出数据，或给当前版本指定一个新文件。显式调用 `load_fixture(reset=True)` 仍会清空 Harness 自己的表并重建演示世界。
 
 ## 13. Web 层与轨迹页（M4）
 

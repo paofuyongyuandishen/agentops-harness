@@ -62,6 +62,10 @@ class World(Protocol):
     def get_operation(self, operation_id: str) -> dict | None:
         """What became of one attempt: status committed/failed, plus result or error.
 
+        Include the matching operation_id in each receipt. A missing receipt may
+        still be in flight. Only set `operation_absence_is_final = True` on the
+        runtime's world if a missing receipt proves that the write cannot land.
+
         This is the only way to find out whether a write whose response was lost
         landed, so it has to survive the failure of the write itself."""
 

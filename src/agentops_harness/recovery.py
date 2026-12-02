@@ -7,18 +7,15 @@ are silent, and both are the caller's fault if it guesses.
 
 This module resolves that silence with two mechanisms, in order of preference:
 
-1. **Read the world back.** The facts read before the call are compared with the
-   facts read after it. Drift is evidence the write landed, so the effect is
-   reported instead of re-sent. No drift is evidence it did not land, so a retry
-   is safe. Nothing here trusts the absence of an exception.
+1. **Look up the operation.** A receipt tied to this intent settles the write.
+   State drift is diagnostic context and can come from unrelated activity.
 2. **Carry an intent key.** Some gateways keep no readable record of what they did
    -- the money moved and the account still looks the same -- so a read-back can
    never see the effect. Where the tool accepts a key, one is minted from the
    intent *before* the first attempt, so the far side can recognise a replay even
    though nothing is readable from outside.
 
-The second exists because the first is not universal, and pretending otherwise is
-how a recovery layer reports a clean run while charging a customer twice.
+When neither mechanism can settle the write, return an unresolved outcome.
 """
 from __future__ import annotations
 
@@ -84,7 +81,6 @@ def intent_key(namespace: str, tool_name: str, args: Any, kwargs: Any) -> str:
 LANDED = "landed-and-read-back"
 RECOGNISED = "far-side-recognised-replay"
 RETRY_KEYED = "retry-with-intent-key"
-RETRY_UNPROVEN = "retry-unproven"
 ALREADY = "already-committed"
 UNRESOLVED = "unresolved"
 
@@ -101,7 +97,7 @@ class Resolution:
     @property
     def resolved(self) -> bool:
         """True when the attempt is settled, so the caller must not send it again."""
-        return self.verdict in (LANDED, ALREADY, RECOGNISED)
+        return self.verdict != UNRESOLVED
 
 
 class ReadBackResolver:
@@ -133,23 +129,27 @@ class ReadBackResolver:
 
     def run(self, *, intent: str, tool_name: str, invoke: Callable[..., Any],
             args: tuple = (), kwargs: dict | None = None,
-            accepts_key: bool = False) -> Resolution:
+            accepts_key: bool = False,
+            lookup_commit: Callable[[str], Mapping[str, Any] | None] | None = None) -> Resolution:
         """Call `invoke`, and settle a lost reply instead of assuming one.
 
-        `accepts_key` says whether the far side has a slot for an idempotency
-        token; it is the caller's job to know, because a resolver that guesses
-        will pass an argument the tool does not take."""
+        `intent` must identify a single immutable operation. `lookup_commit`
+        returns its confirmed result or None if it cannot confirm a commit.
+        Set `accepts_key` only when the remote tool guarantees deduplication
+        for the same key and payload throughout the retry window."""
         kwargs = dict(kwargs or {})
         settled = self.intents.get(intent)
         if settled is not None:
+            if not settled.resolved:
+                return settled
             self._note(intent, ALREADY)
             return Resolution(result=settled.result, verdict=ALREADY, replayed=True)
 
         call_kwargs = dict(kwargs)
         keyed = self.carry_key and accepts_key
         if keyed:
-            call_kwargs.setdefault("idempotency_key",
-                                   intent_key(intent, tool_name, args, kwargs))
+            if not call_kwargs.get("idempotency_key"):
+                call_kwargs["idempotency_key"] = intent_key(intent, tool_name, args, kwargs)
 
         held = self._facts()
         attempts = 0
@@ -158,17 +158,26 @@ class ReadBackResolver:
                 result = invoke(*args, **call_kwargs)
             except Exception as error:
                 moved = drift(held, self._facts())
-                if moved:
-                    resolution = Resolution(result=dict(moved), verdict=LANDED,
+                receipt = None
+                if lookup_commit is not None:
+                    try:
+                        receipt = lookup_commit(intent)
+                    except Exception:
+                        # A failed lookup leaves the outcome unknown.
+                        pass
+                if receipt is not None:
+                    resolution = Resolution(result=dict(receipt), verdict=LANDED,
                                             replayed=True, moved=moved)
                     self.intents[intent] = resolution
                     self._note(intent, LANDED, moved=sorted(moved)[:8])
                     return resolution
-                if attempts >= self.max_retries:
+                if not keyed or attempts >= self.max_retries:
                     self._note(intent, UNRESOLVED, error=str(error))
-                    raise
+                    resolution = Resolution(None, UNRESOLVED, False, moved)
+                    self.intents[intent] = resolution
+                    return resolution
                 attempts += 1
-                self._note(intent, RETRY_KEYED if keyed else RETRY_UNPROVEN)
+                self._note(intent, RETRY_KEYED)
                 continue
 
             replayed = isinstance(result, Mapping) and bool(result.get("idempotent_replay"))
@@ -183,5 +192,5 @@ class ReadBackResolver:
 
 __all__ = [
     "ReadBackResolver", "Resolution", "canonical", "drift", "flatten", "intent_key",
-    "LANDED", "RECOGNISED", "RETRY_KEYED", "RETRY_UNPROVEN", "ALREADY", "UNRESOLVED",
+    "LANDED", "RECOGNISED", "RETRY_KEYED", "ALREADY", "UNRESOLVED",
 ]
