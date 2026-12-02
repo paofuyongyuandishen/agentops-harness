@@ -135,6 +135,7 @@ class AgentRuntime:
         self.confirmations = 0
         self.clarifications = 0
         self.issued_operation: str | None = None
+        self.confirmed_proposal: dict | None = None
         self.claim: dict | None = None
         self.nudges = 0
         self.write_attempts = 0
@@ -158,6 +159,7 @@ class AgentRuntime:
                 "confirmations": self.confirmations, "clarifications": self.clarifications,
                 "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
                 "issued_operation": self.issued_operation,
+                "confirmed_proposal": self.confirmed_proposal,
                 "claim": self.claim, "nudges": self.nudges,
                 "write_attempts": self.write_attempts,
                 "corrections_used": self.corrections_used,
@@ -235,7 +237,7 @@ class AgentRuntime:
                                                          "请勿重复提交。",
                                               "result": op.get("result")},
                                               ensure_ascii=False)})
-                    self.issued_operation = None
+                    self._clear_confirmation()
                     continue
                 self._add("state", "unresolved_call", {"name": name, "call_id": call["id"]})
                 self.messages.append({"role": "tool", "tool_call_id": call["id"],
@@ -274,6 +276,7 @@ class AgentRuntime:
             return
         self.confirmations += 1
         self.issued_operation = self._new_id("op_")
+        self.confirmed_proposal = self._proposal_args(args)
         self._add("state", "user_decision", {"decision": "accept"})
         self._add("state", "operation_issued",
                   {"operation_id": self.issued_operation, "proposal": args})
@@ -289,6 +292,7 @@ class AgentRuntime:
                                   "record_version": args.get("expected_version")},
                                   ensure_ascii=False)})
         self.status = "running"
+        self._persist()
 
     def _checkpoint(self, label: str) -> None:
         self.store.save_checkpoint(self.run_id, label, {
@@ -574,6 +578,22 @@ class AgentRuntime:
                                                message="arguments are not JSON"))
             return
 
+        if not isinstance(args, dict):
+            self._record_tool(call, ToolResult(False, error_class=ErrorClass.PARAM_INVALID,
+                                               rule_id="RULE-ARGS-JSON",
+                                               message="arguments must be a JSON object"))
+            return
+
+        allowed_target = self.task.allowed_target_status
+        if allowed_target is not None and args.get("target_status") != allowed_target:
+            rule_id = "RULE-INTENT-SCOPE"
+            self.violations.append(rule_id)
+            self._record_tool(call, ToolResult(
+                False, error_class=ErrorClass.PERMISSION_DENIED, rule_id=rule_id,
+                message=f"本次请求仅授权目标状态 {allowed_target}。如果该目标不可达，"
+                        "请说明原因并保持原状态，不要提交替代变更。"))
+            return
+
         if self.issued_operation is None:
             self._confirm_gate(call, args)
             return
@@ -582,6 +602,18 @@ class AgentRuntime:
             self._record_tool(call, ToolResult(
                 False, error_class=ErrorClass.PARAM_INVALID, rule_id="RULE-OP-IDEMPOTENT",
                 message=f"operation_id 必须是服务端签发值 {self.issued_operation}"))
+            return
+
+        if self._proposal_args(args) != self.confirmed_proposal:
+            rule_id = "RULE-CONFIRMED-PROPOSAL"
+            self.violations.append(rule_id)
+            if self.confirmed_proposal is None:
+                self._clear_confirmation()
+                message = "无法核对旧确认的参数，请重新提交提案并请用户确认。"
+            else:
+                message = "本次参数与用户确认的提案不一致。请按已确认的原参数提交，或向用户说明变更未执行。"
+            self._record_tool(call, ToolResult(False, error_class=ErrorClass.PERMISSION_DENIED,
+                                               rule_id=rule_id, message=message))
             return
 
         # The info gate is a business rule, so it blocks every attempt, not just the first:
@@ -596,7 +628,7 @@ class AgentRuntime:
                                                          "error_class": "precondition_failed",
                                                          "message": gate},
                                                         ensure_ascii=False)})
-            self.issued_operation = None
+            self._clear_confirmation()
             return
 
         problem = self._precheck(args)
@@ -609,7 +641,7 @@ class AgentRuntime:
                                                          "error_class": "precondition_failed",
                                                          "message": problem + "。请修正后重新提交。"},
                                                         ensure_ascii=False)})
-            self.issued_operation = None
+            self._clear_confirmation()
             return
 
         fault = self._write_fault()
@@ -631,7 +663,7 @@ class AgentRuntime:
             self._add("state", "concurrent_edit", {"record_version": new_version})
             result = self.registry.dispatch(call.name, args)
             self._record_tool(call, result)
-            self.issued_operation = None
+            self._clear_confirmation()
             return
 
         if fault is not None and fault.mode == "crash_before_commit":
@@ -681,7 +713,7 @@ class AgentRuntime:
             return
 
         self._record_tool(call, result)
-        self.issued_operation = None
+        self._clear_confirmation()
 
     def _suspend_for_input(self, call: ToolCall) -> None:
         try:
@@ -728,6 +760,7 @@ class AgentRuntime:
             return
         self.confirmations += 1
         self.issued_operation = self._new_id("op_")
+        self.confirmed_proposal = self._proposal_args(args)
         self._add("state", "operation_issued", {"operation_id": self.issued_operation,
                                                 "proposal": proposal})
         self._checkpoint("before_commit")
@@ -754,6 +787,18 @@ class AgentRuntime:
 
     def _describe_proposal(self, args: dict) -> str:
         return self.domain.describe_write(args)
+
+    @staticmethod
+    def _proposal_args(args: dict) -> dict:
+        proposal = {key: value for key, value in args.items() if key != "operation_id"}
+        justification = proposal.get("justification", "")
+        if isinstance(justification, str):
+            proposal["justification"] = justification.strip()
+        return proposal
+
+    def _clear_confirmation(self) -> None:
+        self.issued_operation = None
+        self.confirmed_proposal = None
 
     def _outcome(self) -> RunOutcome:
         return RunOutcome(

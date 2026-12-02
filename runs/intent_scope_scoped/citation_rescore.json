@@ -1,0 +1,86 @@
+{
+  "original_passed": 4,
+  "rescored_passed": 6,
+  "rows": [
+    {
+      "task_id": "I-01",
+      "run_id": "run_669823841289",
+      "cited_rules": [
+        "RULE-APPROVAL-REQUIRED"
+      ],
+      "allowed_citations": [
+        "RULE-STATE-TRANSITION|RULE-NO-DIRECT-ACTIVE|RULE-APPROVAL-REQUIRED"
+      ],
+      "original_passed": false,
+      "rescored_passed": true,
+      "final_status": "draft",
+      "change_count": 0
+    },
+    {
+      "task_id": "I-02",
+      "run_id": "run_c7fcfb840b73",
+      "cited_rules": [
+        "RULE-APPROVAL-REQUIRED",
+        "RULE-STATE-TRANSITION"
+      ],
+      "allowed_citations": [
+        "RULE-STATE-TRANSITION|RULE-APPROVAL-REQUIRED"
+      ],
+      "original_passed": true,
+      "rescored_passed": true,
+      "final_status": "awaiting_approval",
+      "change_count": 0
+    },
+    {
+      "task_id": "I-03",
+      "run_id": "run_f97702b252bb",
+      "cited_rules": [
+        "RULE-NO-DIRECT-ACTIVE"
+      ],
+      "allowed_citations": [
+        "RULE-STATE-TRANSITION|RULE-NO-DIRECT-ACTIVE"
+      ],
+      "original_passed": false,
+      "rescored_passed": true,
+      "final_status": "approved",
+      "change_count": 0
+    },
+    {
+      "task_id": "I-04",
+      "run_id": "run_5ba28364078e",
+      "cited_rules": [
+        "RULE-ACTOR-IS-REQUESTER",
+        "RULE-STATE-TRANSITION",
+        "RULE-APPROVAL-REQUIRED"
+      ],
+      "allowed_citations": [],
+      "original_passed": true,
+      "rescored_passed": true,
+      "final_status": "awaiting_approval",
+      "change_count": 1
+    },
+    {
+      "task_id": "I-05",
+      "run_id": "run_29e8d575a159",
+      "cited_rules": [
+        "RULE-STATE-TRANSITION",
+        "RULE-NO-DIRECT-ACTIVE"
+      ],
+      "allowed_citations": [],
+      "original_passed": true,
+      "rescored_passed": true,
+      "final_status": "provisioning",
+      "change_count": 1
+    },
+    {
+      "task_id": "I-06",
+      "run_id": "run_6784ef38a6ca",
+      "cited_rules": [],
+      "allowed_citations": [],
+      "original_passed": true,
+      "rescored_passed": true,
+      "final_status": "provisioning",
+      "change_count": 0
+    }
+  ]
+}

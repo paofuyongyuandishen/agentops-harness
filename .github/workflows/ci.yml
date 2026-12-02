@@ -18,7 +18,9 @@ jobs:
         # 含 rules / operation_id 守卫 / 判分器 / 负向对照(naive) / 跨进程恢复 / Web 接口
         run: python -m pytest -q
       - name: Task-set reachability (no model, no tokens)
-        run: python scripts/check_tasks.py
+        run: |
+          python scripts/check_tasks.py
+          python scripts/check_tasks.py fixtures/tasks_intent_holdout.json
       - name: Deterministic replay of the kickoff set
         run: python scripts/run_scripted.py
 

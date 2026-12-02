@@ -60,6 +60,8 @@ class TaskSpec:
     # Fields a group-B gate must check before advancing. Empty means "derive from
     # user_answers", which is what a missing_info task is about.
     required_fields: list[str] = field(default_factory=list)
+    # A target explicitly selected by the caller. Independent of grading expectations.
+    allowed_target_status: str | None = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "TaskSpec":
@@ -72,7 +74,8 @@ class TaskSpec:
                    expected=Expected.from_dict(d.get("expected")),
                    split=d.get("split", "dev"),
                    attempt_status=d.get("attempt_status", ""),
-                   required_fields=list(d.get("required_fields", [])))
+                   required_fields=list(d.get("required_fields", [])),
+                   allowed_target_status=d.get("allowed_target_status"))
 
 
 def load_tasks(path: str | Path) -> list[TaskSpec]:

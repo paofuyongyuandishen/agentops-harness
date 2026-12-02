@@ -110,6 +110,25 @@ PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_expense
 重放时只把**等于该签发值**的 id 掩成占位符（那是服务端产物），模型自己编的 id 一律照原样回放。
 CI 门禁只跑脚本与这类回放，不跑真实模型。
 
+### 显式目标约束
+
+当调用方已经取得用户明确指定的目标状态，可以在任务中设置 `allowed_target_status`。
+运行时在弹出确认或调用写工具前校验这个值。目标无法直接到达时，其他合法状态也不能代替它。
+任务没有指定这个字段时，仍由用户审核每次变更提案。评测里的预期状态始终只供判分使用。
+
+`fixtures/tasks_intent_holdout.json` 有六个独立用例，覆盖替代写入、合法写入和用户拒绝确认。
+`python -m pytest -q tests/test_intent_scope.py` 可复现相同模型输出在有无约束时的行为差异。
+历史 M3 报告记录了约束加入前的实验。新旧行为的实模型对照见 [用户目标约束实验](docs/INTENT-SCOPE.md)。
+
+### 确认与写入参数绑定
+
+服务端签发的 `operation_id` 绑定这次确认的完整提案，包括工单、操作者、目标状态、版本和申请事由。
+提交时修改任何实际写入值都会收到 `RULE-CONFIRMED-PROPOSAL`，轨迹会保留已展示的提案和被拒提交。
+原样重试继续使用同一操作 ID。若工单版本已更新，需要按新版本重新确认。旧快照缺少绑定信息时也需要重新确认。
+`python -m pytest -q tests/test_confirmation_binding.py tests/test_durable.py` 可离线验证这些路径。
+
+用相同脚本对比修复前后，旧版五个参数替换用例全失败。其中改目标和改事由实际写入了替换值，另外三个被业务层挡下，但消耗了原操作 ID。修复后五个用例均拦截替换并允许原提案继续。提交前故障与提交后响应丢失的两条原样重试对照在两版都通过。另用 `deepseek-flash` 在 D 组跑 `M3-01`、`M3-06`、`M3-16`、`M3-18`、`M3-19` 各一次，5/5 通过。
+
 ## 打开轨迹页（M4）
 
 ```bash
