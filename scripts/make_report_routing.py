@@ -191,6 +191,12 @@ def markdown(cheap_run: dict, dear_run: dict, price_in: float, price_out: float,
     A('共 %d 道题：两边都至少过一次 %d 道，两边都没过 %d 道，只有一边过 %d 道。'
       % (len(tasks), len(both_pass), len(same_fail), len(differ)))
     A('')
+    if rerun:
+        A('这一节用的是 §2 那两次（单次回复上限 %d），**不是** §2c 的同预算重跑，'
+          '所以「哪道题只有一边过」里有一部分是截断造成的。要看某道题是不是真的需要升级，'
+          '回去查 §2b 的截断数与 §2c 的结果，不要只凭这一张表。'
+          % (cheap_run['config']['model'].get('max_output_tokens') or 0))
+        A('')
     A('| 题 | ' + cheap_name + ' | ' + dear_name + ' | 便宜 token | 贵 token | 贵模型少用的模型调用 |')
     A('| --- | ---: | ---: | ---: | ---: | ---: |')
     for t in tasks:
@@ -204,7 +210,37 @@ def markdown(cheap_run: dict, dear_run: dict, price_in: float, price_out: float,
     A('')
     A('## 4. 路由能省多少')
     A('')
-    if differ:
+    if rerun:
+        # The conclusion has to come from the two runs that were given the same output
+        # budget. Quoting §2 here is exactly the mistake this section exists to prevent:
+        # 147/150 vs 127/150 was the cost of a 1,200-token reply cap, not of the model.
+        rc, rd = rerun[0][1]['rows'], rerun[1][1]['rows']
+        rc_t, rd_t = totals(rc), totals(rd)
+        A('依据是 §2c 那两次同预算的重跑，不是 §2：')
+        A('')
+        A('- 全走便宜模型：%d 题次 %s token，通过 %d/%d；'
+          % (rc_t['cases'], format(rc_t['tokens'], ','), rc_t['passed'], rc_t['cases']))
+        A('- 全走贵模型：%s token（%.2f 倍），通过 %d/%d；'
+          % (format(rd_t['tokens'], ','), rd_t['tokens'] / (rc_t['tokens'] or 1),
+             rd_t['passed'], rd_t['cases']))
+        A('- 平均延迟：%.0f 毫秒 vs %.0f 毫秒（%.2f 倍）。'
+          % (rc_t['avg_ms'], rd_t['avg_ms'], rd_t['avg_ms'] / (rc_t['avg_ms'] or 1)))
+        A('')
+        gap = rd_t['passed'] - rc_t['passed']
+        if gap > 0:
+            A('贵模型多通过 %d 题次，所以路由是有意义的：这些题就是「升级」该覆盖的集合。'
+              '但要看清它在总盘子里占多大：全盘 %d 题次里，只有 %d 题次是升级买来的。'
+              % (gap, rc_t['cases'], gap))
+        elif gap == 0:
+            A('两边通过数相同，所以这个任务集只能证明「省钱不掉分」，不能证明「强模型更强」。')
+        else:
+            A('贵模型反而少通过 %d 题次——这不是能力的结论，先按 §2b/§2c 的方法查预算、'
+              '提示词、工具集合是不是真的对齐了。' % (-gap))
+        A('')
+        A('§2 那两列数字（%d/%d 与 %d/%d）不要拿来下结论：它们是同一个假象的两半，'
+          '贵模型那一侧被单次回复上限截断过。' % (ct['passed'], ct['cases'], dt['passed'], dt['cases']))
+        A('')
+    elif differ:
         up = [t for t in differ if cc[t]['passed'] == 0 and dc[t]['passed'] > 0]
         down = [t for t in differ if cc[t]['passed'] > 0 and dc[t]['passed'] == 0]
         saved = sum(dc[t]['tokens'] - cc[t]['tokens'] for t in both_pass)

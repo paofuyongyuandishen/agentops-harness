@@ -106,14 +106,34 @@ def main(argv: list[str] | None = None) -> int:
     if args.model:
         settings.model.model = args.model
     tasks = load_tasks(args.tasks)
+    everything = {t.task_id for t in tasks}
     scripts = (json.loads(Path(args.script).read_text(encoding="utf-8"))
                if args.client == "scripted" and args.script else {})
     if args.split != "all":
         tasks = [t for t in tasks if t.split == args.split]
     if args.only:
-        wanted = {t.strip() for t in args.only.split(",") if t.strip()}
-        tasks = [t for t in tasks if t.task_id in wanted]
+        wanted = [t.strip() for t in args.only.split(",") if t.strip()]
+        # An id that is not in the file at all is a typo, not a filter. Running the rest and
+        # exiting non-zero for "1 failed case" would be true and useless: the caller asked
+        # for a set of tasks, and the honest answer is that this set does not exist.
+        unknown = [t for t in wanted if t not in everything]
+        if unknown:
+            print(f"这些任务 id 不在 {args.tasks} 里：{', '.join(unknown)}"
+                  f"（该文件共 {len(everything)} 个任务）", file=sys.stderr)
+            return 2
+        tasks = [t for t in tasks if t.task_id in set(wanted)]
+        if not tasks:
+            in_split = ", ".join(sorted(everything))
+            print(f"--only {', '.join(wanted)} 与 --split {args.split} 取交集之后一个任务都不剩。"
+                  f"任务集里有：{in_split}", file=sys.stderr)
+            return 2
     groups = [g.strip().upper() for g in args.groups.split(",") if g.strip()]
+    # An empty run must not leave a report behind. A results.csv with a header and no rows
+    # reads, to every downstream script and to any human skimming, as "zero failures".
+    # Better to have written nothing at all and said why.
+    if not tasks or not groups:
+        print("没有任何任务或组可以跑，本次不算一次运行，不写报告。", file=sys.stderr)
+        return 2
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -139,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
                     if entry is None:
                         store.close()
                         rows.append({"task_id": task.task_id, "group": group, "run_id": "-",
-                                     "passed": False, "rep": rep,
+                                     "passed": False, "rep": rep, "ran": False,
                                      "reasons": ["no scripted responses for this task"]})
                         continue
                     client = PendingAwareScriptedClient(entry)
@@ -148,7 +168,8 @@ def main(argv: list[str] | None = None) -> int:
                 except DomainError as err:
                     store.close()
                     rows.append({"task_id": task.task_id, "group": group, "run_id": "-",
-                                 "passed": False, "reasons": [err.message], "rep": rep})
+                                 "passed": False, "ran": False, "reasons": [err.message],
+                                 "rep": rep})
                     continue
                 m = outcome.metrics()
                 row = {**g.as_row(), **{k: m[k] for k in ("llm_calls", "tool_calls",
@@ -156,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
                                                           "duration_ms", "clarifications",
                                                           "confirmations", "truncated_calls")}}
                 row["rep"] = rep
+                row["ran"] = True
                 row["template"] = task.template
                 row["split"] = task.split
                 row["answer"] = (outcome.answer or "")[:200]
@@ -168,18 +190,34 @@ def main(argv: list[str] | None = None) -> int:
                 rows.append(row)
                 store.close()
 
+    # The column set is the union over every row, in first-seen order. Taking it from
+    # rows[0] meant that whichever sample happened to come first decided the schema: a run
+    # whose first sample never started wrote a report with no status column at all, and a
+    # reader had no way to tell a skipped sample from a passing one.
+    columns: list[str] = []
+    for row in rows:
+        for key in row:
+            if key not in columns:
+                columns.append(key)
     with (out_dir / "results.csv").open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()) if rows else ["task_id"])
+        w = csv.DictWriter(fh, fieldnames=columns, restval="")
         w.writeheader()
         for row in rows:
             w.writerow({k: (json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v)
                         for k, v in row.items()})
 
-    summary: dict = defaultdict(lambda: {"tasks": 0, "passed": 0, "llm_calls": 0,
-                                         "tool_calls": 0, "tokens": 0, "ms": 0})
+    summary: dict = defaultdict(lambda: {"tasks": 0, "ran": 0, "not_run": 0, "passed": 0,
+                                         "llm_calls": 0, "tool_calls": 0, "tokens": 0, "ms": 0})
     for row in rows:
         s = summary[row["group"]]
         s["tasks"] += 1
+        # A sample that never ran is not a failed attempt. Counting it as one drags the pass
+        # rate down for a reason the agent had no part in; dropping it altogether overstates
+        # the coverage. Both numbers are reported, and the rate uses the honest denominator.
+        if row.get("ran", True):
+            s["ran"] += 1
+        else:
+            s["not_run"] += 1
         s["passed"] += 1 if row["passed"] else 0
         s["llm_calls"] += row.get("llm_calls", 0) or 0
         s["tool_calls"] += row.get("tool_calls", 0) or 0
@@ -187,12 +225,14 @@ def main(argv: list[str] | None = None) -> int:
         s["ms"] += row.get("duration_ms", 0) or 0
     table = []
     for group, s in sorted(summary.items()):
-        table.append({"group": group, "tasks": s["tasks"], "passed": s["passed"],
-                      "pass_rate": round(s["passed"] / s["tasks"], 3) if s["tasks"] else 0,
-                      "avg_llm_calls": round(s["llm_calls"] / s["tasks"], 1) if s["tasks"] else 0,
-                      "avg_tool_calls": round(s["tool_calls"] / s["tasks"], 1) if s["tasks"] else 0,
-                      "avg_tokens": round(s["tokens"] / s["tasks"]) if s["tasks"] else 0,
-                      "avg_ms": round(s["ms"] / s["tasks"]) if s["tasks"] else 0})
+        ran = s["ran"]
+        table.append({"group": group, "tasks": s["tasks"], "ran": ran,
+                      "not_run": s["not_run"], "passed": s["passed"],
+                      "pass_rate": round(s["passed"] / ran, 3) if ran else 0,
+                      "avg_llm_calls": round(s["llm_calls"] / ran, 1) if ran else 0,
+                      "avg_tool_calls": round(s["tool_calls"] / ran, 1) if ran else 0,
+                      "avg_tokens": round(s["tokens"] / ran) if ran else 0,
+                      "avg_ms": round(s["ms"] / ran) if ran else 0})
     (out_dir / "summary.json").write_text(
         json.dumps({"config": settings.describe(), "groups": table, "rows": rows},
                    ensure_ascii=False, indent=2), encoding="utf-8")

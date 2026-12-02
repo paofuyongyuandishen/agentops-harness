@@ -116,3 +116,26 @@ def test_cost_is_a_formula_not_a_constant(tmp_path):
     text = _report(tmp_path, cheap, dear)
     assert 'cost = tokens_in / 1e6 * 输入单价 + tokens_out / 1e6 * 输出单价' in text
     assert '= 0.7000' in text
+
+def test_section_four_quotes_the_fair_rerun_not_the_capped_one(tmp_path):
+    # The old §4 read §2 and concluded "the dear model bought nothing" from 147/150 vs
+    # 127/150 -- numbers that were an artifact of the 1,200-token reply cap. Once the two
+    # models are compared under one budget, the conclusion has to come from there.
+    cheap = _write(tmp_path, 'cheap', [_row('T-1', True, 1000, 100, 5, 6)], 'small', cap=1200)
+    dear = _write(tmp_path, 'dear', [_row('T-1', False, 900, 1200, 3, 4)], 'big', cap=1200)
+    cheap_rerun = _write(tmp_path, 'cheap6k', [_row('T-1', False, 1000, 100, 5, 6),
+                                               _row('T-2', False, 1000, 100, 5, 6)], 'small', cap=6000)
+    dear_rerun = _write(tmp_path, 'dear6k', [_row('T-1', True, 900, 400, 3, 4),
+                                             _row('T-2', True, 900, 400, 3, 4)], 'big', cap=6000)
+    out = tmp_path / 'routing.md'
+    proc = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'make_report_routing.py'),
+                           '--cheap', str(cheap), '--dear', str(dear),
+                           '--rerun-cheap', str(cheap_rerun), '--rerun-dear', str(dear_rerun),
+                           '--out', str(out)], capture_output=True, text=True, encoding='utf-8')
+    assert proc.returncode == 0, proc.stderr
+    text = out.read_text(encoding='utf-8')
+    section = text.split('## 4. 路由能省多少')[1].split('## 5.')[0]
+    assert '通过 0/2' in section and '通过 2/2' in section
+    assert '贵模型多通过 2 题次' in section
+    # And it must say out loud which numbers not to use.
+    assert '不要拿来下结论' in section
