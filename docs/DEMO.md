@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 147 passed
+python -m pytest -q                                      # 155 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -263,6 +263,39 @@ PYTHONIOENCODING=utf-8 python scripts/serve_web.py --host 0.0.0.0   # 预期：�
 要主动交代的短板：这台机器没有网络，`pip wheel .` 跑不了，所以打包是用「读 `pyproject.toml` + import 检查」的
 契约测试代替的，比真装一遍弱一档。
 
+## 9. 在别人写的基准上跑一次（约 60 秒）
+
+```bash
+# 需要先把 UndoBench 装进同一个环境：pip install -e <undobench 仓库>
+PYTHONIOENCODING=utf-8 python scripts/undobench_recovery.py --out runs/undobench
+```
+
+它跑 12 道 UndoBench TEST（全部是 `POST_MUTATION_PRE_ACK`：**写入已经落地，回执被丢掉**），四档消融各跑一遍：
+
+| 变体 | CRSR | DER | 说明 |
+| --- | --- | --- | --- |
+| 读回 + 意图键 | 100.0% | 0.0% | 读回救回 8 题、意图键救回 2 题 |
+| 只有读回 | 83.3% | 16.7% | 支付网关不暴露任何可读状态 |
+| 只有意图键 | 50.0% | 41.7% | 远端只认出 3 次重放 |
+| 都不用 | 25.0% | 66.7% | 正好等于它自带的 `naive` 基线 |
+
+三件要看的事：
+
+1. **基线是我自己量的，不是抄的**。README 上的 naive 是 83.54% / CRSR 46.72%，我这里量到 25%——
+   口径不同（12 题单 seed、它内置的 scripted agent）。先跑一遍再引用，这一条比对比本身重要。
+2. **「都不用」那一行必须逐位等于基线**，这是消融有效的证据：开关里没偷带机制。
+3. **两个机制覆盖的题完全不重叠**。读回覆盖数据库 / Git / 云 / 存储 / 消息 / CRM / 工单；
+   意图键只覆盖那 2 道支付题，因为 `PaymentGatewaySimulator.get_full_state()` 只返回 charges/refunds，
+   而 `execute_wire_transfer` 一个字都不改它。
+
+要讲的那句话：**一个守卫的有效范围，等于它读得到的范围**。
+读回比版本号强，是因为它读的是真东西；但它只在对方愿意被读的时候有效。
+见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.25 与 [ARCHITECTURE.md](ARCHITECTURE.md) §17。
+
+要主动交代的短板：这套东西跑的是**恢复层**，没有跑确认门与决策事实守卫——
+UndoBench 的任务里没有 operation_id、没有待确认提案、没有版本号。
+说成「我们的机制在别人的基准上也赢了」是过度解读，准确的说法是「恢复层那一个部件跑通了」。
+
 ## 常见追问与回答
 
 | 追问 | 回答要点 |
@@ -278,6 +311,7 @@ PYTHONIOENCODING=utf-8 python scripts/serve_web.py --host 0.0.0.0   # 预期：�
 | 这套东西只对 IT 工单有效吧？ | 系统里现在有两个业务：软件访问工单（7 条规则）与报销单（9 条规则，含发票必需、金额分级授权、只有财务能标记已付款）。同一个 `AgentRuntime`、同一个 `grader.py`（一行未改）跑通，11 道报销单题目可达性自检 11/11，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.14 |
 | 你这套东西是不是只能跑在你自己那个 sqlite 里？ | 不是，M2 之后引擎只要两个接口。`examples/booking/` 的世界是内存字典、账本是 JSON 文件，八个场景照样跑完，包括「提交成功但响应丢失」和「状态查询不可用」这两种同库事务表达不了的情况，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.18 |
 | 改名和脱敏是不是过虑了？ | 不是。`agentops` 在 PyPI 上已被占用，顶层模块名是全局的，撞了之后报错会出现在别人的代码里；录制文件是要提交的，默认不脱敏的话，第一次接真实业务就会变成一份躺在 git 历史里的泄漏日志。见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.19、2.20 |
+| 你们在别人的基准上跑过吗？ | 跑过。UndoBench 12 题 TEST 上 CRSR 25%（= 它自带的 naive）→ 100%、DER 66.7% → 0，四档消融可复跑：读回救 8 题、意图键救另外 2 题。但它测的是恢复层，确认门与决策事实守卫一次都没执行，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.25 |
 | 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
 
 ## 收尾一句话

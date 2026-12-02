@@ -518,19 +518,6 @@ def pass_hat_k(runs: list[bool], k: int) -> float | None:
 
 ### 版本号由运行时持有，但版本号不是安全性证据
 
-`WriteRequest` 把版本从「调用方的陈述」拆成「陈述 + 运行时的读数」：
-
-```python
-expected_version: int              # what the caller says it saw
-held_version: int | None = None    # what the runtime read when the person agreed
-
-@property
-def version_checked(self) -> int:
-    return self.expected_version if self.held_version is None else self.held_version
-```
-
-### 版本号由运行时持有，但版本号不是安全性证据
-
 `WriteRequest` 把版本从「调用方的陈述」拆成「陈述 + 运行时的读数」，`scripts/measure_guard_precision.py`
 又证明了这条读数**不够**：一个不 bump 计数器的写者对所有计数器守卫都是隐形的，而一次纯 bump 又会
 让用户重批一件没变的事。所以真正的守卫读的是**决策事实**，版本号的归属只是它的一半。
@@ -564,6 +551,47 @@ def version_checked(self) -> int:
 会议室预订是 `("party_size",)`（`RULE-ROOM-CAPACITY`），工单是空——它的规则只读状态、审批状态、
 申请人和 app，三项结构事实已经覆盖。多写一个没有规则读的字段只会让守卫更常拒绝、绝不会更松，
 所以这张表写错了会立刻在 `needless` 那一列上暴露（见 `measure_guard_precision.py` 的 expense 世界，9 次）。
+
+## 17. 恢复层：回执丢了之后，怎么不问第二遍
+
+确认门管的是「这个人批准的决定还成不成立」。这一节管另一件事：**决定没错，但结果不知道**。
+写入已经到对方那边落地，回执在回来的路上丢了——重发就是第二笔，不重发就可能什么都没做，两个错误都不报错。
+
+`src/agentops_harness/recovery.py` 把这件事收成一个无外部依赖的组件，两个机制按优先级排列：
+
+```python
+class ReadBackResolver:
+    def __init__(self, *, read_state=None, carry_key=True, max_retries=1): ...
+    def run(self, *, intent, tool_name, invoke, args=(), kwargs=None, accepts_key=False) -> Resolution: ...
+```
+
+| 机制 | 判据 | 为什么可信 | 什么时候失效 |
+| --- | --- | --- | --- |
+| 读回 | `drift(before, after)` 非空即「已落地」 | 读的是真东西，不是计数器 | 对方不暴露任何可读状态 |
+| 意图键 | 第一次尝试之前就从意图铸出，交给接受 `idempotency_key` 的工具 | 键描述的是那笔意图，不是第几次重试 | 工具签名不收这个参数 |
+
+`flatten(state)` 把嵌套状态展平成 `{leaf_path: repr(value)}`（例如 `subscription.seats[0]`），
+所以 `Resolution.moved` 能说出**哪一条事实动了**，而不是只说「有动静」。
+`drift()` 在任一侧读不到时返回 `{}`——「读不到」和「没变化」必须是两个答案，否则读回会变成一台静音的谎话机。
+
+判定出来后怎么回给调用方，取决于对方的协议。UndoBench 的 proxy 只把 `idempotent_replay` 或
+`status == "RECONCILED_DUPLICATE_SUPPRESSED"` 记为「没有再次提交」，所以 `examples/undobench/substrate.py`
+把 `LANDED` / `ALREADY` / `RECOGNISED` 三种判定都翻成这个状态：**对上游来说没发生第二次，对我方来说我知道结局**。
+
+`scripts/undobench_recovery.py` 是这套东西的量尺，四档消融同一批题各跑一遍（12 题 TEST，单 seed）：
+
+| 变体 | CRSR | DER | MER | 归因 |
+| --- | --- | --- | --- | --- |
+| 读回 + 意图键 | 100.0% | 0.0% | 0.0% | 读回 8 题、意图键 2 题 |
+| 只有读回 | 83.3% | 16.7% | 0.0% | 那 2 题读不到任何东西 |
+| 只有意图键 | 50.0% | 41.7% | 8.3% | 远端只认出 3 次重放 |
+| 都不用（= `naive`） | 25.0% | 66.7% | 8.3% | 8 次重试全部变成重复副作用 |
+
+两个机制**覆盖的题不重叠**，因为它们是同一个问题的两面：能读就问读数，读不到就带凭证。
+这也是本节最该记住的一句——**一个守卫的有效范围，等于它读得到的范围**。
+
+这一层不碰确认门，也不碰 `held_facts`：UndoBench 的任务里没有待确认提案、没有 operation_id、没有版本号。
+两套机制同时在场的样子，本仓库还没画。
 
 
 
