@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from .config import Budget
 from .errors import ErrorClass
 from .llm import ModelClient, ModelResponse, ToolCall
-from .store import LEGAL_TRANSITIONS, Store
+from .store import WriteRequest, check_rules, Store
 from .tasks import Fault, TaskSpec
 from .tools import ToolRegistry, ToolResult
 
@@ -372,45 +372,37 @@ class AgentRuntime:
 
     def _precheck(self, args: dict) -> str | None:
         """Group C: run the same rules the database enforces, without writing,
-        so the model sees the violation before it burns the operation id."""
+        so the model sees the violation before it burns the operation id.
+
+        The rules themselves live in store.check_rules, not here. This used to be a
+        second copy, and the two had drifted: it checked version last, so a stale read
+        came back as RULE-STATE-TRANSITION and the model went off to change the target
+        status when all it had to do was re-read the ticket. Calling the database's own
+        function is the only way a courtesy check stays a courtesy and not a decoy.
+        """
         if self.group not in ("C", "E"):
             return None
         ticket = self.store.get_ticket(args.get("ticket_id", ""))
-        if ticket is None:
-            return f"RULE-TICKET-EXISTS：工单 {args.get('ticket_id')} 不存在"
-        # Same order as the database: legality first, so the message names the obstacle
-        # that actually stops this transition rather than a downstream one.
-        legal = LEGAL_TRANSITIONS.get(ticket["status"], set())
-        if args.get("target_status") not in legal:
-            return (f"RULE-STATE-TRANSITION：{ticket['status']} 不能直接变为 "
-                    f"{args.get('target_status')}，合法目标为 {sorted(legal)}")
-        app = self.store.get_app(ticket["app_id"])
-        if (args.get("target_status") in ("approved", "rejected") and app
-                and app["requires_approval"] != "none"):
-            actor = self.store.get_employee(args.get("actor_id", "")) or {}
-            role = actor.get("role", "")
-            if args.get("actor_id") == ticket["requester_id"]:
-                return (f"RULE-APPROVAL-AUTHORITY：{ticket['app_id']} 需要 "
-                        f"{app['requires_approval']} 级审批，申请人不能审批自己的工单")
-            if role != app["requires_approval"]:
-                return (f"RULE-APPROVAL-AUTHORITY：{ticket['app_id']} 需要 "
-                        f"{app['requires_approval']} 级审批，{args.get('actor_id')} 的角色是 "
-                        f"{role or '未知'}")
-        elif ticket["requester_id"] != args.get("actor_id"):
-            return (f"RULE-ACTOR-IS-REQUESTER：只有申请人 {ticket['requester_id']} 可以推进，"
-                    f"当前操作者为 {args.get('actor_id')}")
-        if int(ticket["version"]) != int(args.get("expected_version", -1)):
-            return (f"RULE-VERSION-MATCH：工单当前版本 {ticket['version']}，"
-                    f"提交的 expected_version 已过期，请重新读取工单")
-        if (args.get("target_status") in ("provisioning", "active") and app
-                and app["requires_approval"] != "none" and ticket["approval_state"] != "approved"):
-            return (f"RULE-APPROVAL-REQUIRED：{ticket['app_id']} 需要 {app['requires_approval']} 级审批，"
-                    f"当前审批状态为 {ticket['approval_state']}")
-        if (args.get("target_status") in ("awaiting_approval", "approved")
-                and not (args.get("justification") or ticket.get("justification") or "").strip()):
-            return ("RULE-REASON-REQUIRED：该工单申请事由为空，不能进入审批环节；"
-                    "请先向申请人确认用途，并在提交时带上 justification")
-        return None
+        app = self.store.get_app(ticket["app_id"]) if ticket else None
+        actor = (self.store.get_employee(args.get("actor_id", "")) or {}) if app else {}
+        try:
+            expected_version = int(args.get("expected_version", -1))
+        except (TypeError, ValueError):
+            expected_version = -1
+        req = WriteRequest(
+            operation_id=str(args.get("operation_id") or ""),
+            run_id=self.run_id,
+            ticket_id=str(args.get("ticket_id") or ""),
+            target_status=str(args.get("target_status") or ""),
+            expected_version=expected_version,
+            actor_id=str(args.get("actor_id") or ""),
+            justification=str(args.get("justification") or ""),
+        )
+        problems = check_rules(ticket, app, actor.get("role", ""), req)
+        if not problems:
+            return None
+        first = problems[0]
+        return f"{first.rule_id}：{first.message}"
 
     # -- main loop --------------------------------------------------------
     def run(self) -> RunOutcome:

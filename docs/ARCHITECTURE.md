@@ -52,22 +52,29 @@ running ──┬─► waiting_for_input ─────────► running
    │       这一条不是业务规则，是「本次运行内同一动作只执行一次」的守卫
    │
    ├─ ③ 前置校验 (仅 C / E 组)
-   │     · 版本是否过期、状态迁移是否合法、审批是否到位
+   │     · 调用的就是 ④ 里那个 store.check_rules，不是另写一份
    │     · 最多允许一次带错误反馈的修正，之后不再放行
    │
    └─ ④ Store.apply_change —— 单事务
         BEGIN IMMEDIATE
           INSERT operations(operation_id, status='in_progress')   ← 主键冲突即去重
           SELECT ticket FOR UPDATE（sqlite 用 BEGIN IMMEDIATE 等效）
-          版本校验  → conflict        / RULE-VERSION-MATCH
-          迁移白名单 ◄─ LEGAL_TRANSITIONS                          → RULE-STATE-TRANSITION（最先判：不是表里的路，说别的障碍都是指错方向）
-          审批动作  ◄─ 进入 approved/rejected 需对应角色且不得自批  → RULE-APPROVAL-AUTHORITY
-          申请人校验 → permission_denied / RULE-ACTOR-IS-REQUESTER
-          审批完成  ◄─ apps.requires_approval + ticket.approval_state  → RULE-APPROVAL-REQUIRED（只守 provisioning 及之后）
-          申请事由  ◄─ 进入 awaiting_approval/approved 不得为空     → RULE-REASON-REQUIRED
-          额外约束  ◄─ 不能跳过 provisioning 直接 active          → RULE-NO-DIRECT-ACTIVE
+          规则全在 store.check_rules(ticket, app, actor_role, req) 一个函数里，
+          按「调用者能不能照着这条改」排序：
+          ① 工单存在                                            → RULE-TICKET-EXISTS
+          ② 版本校验  → conflict        / RULE-VERSION-MATCH（最先判：版本过期的意思是读到的是旧状态，说「这个迁移不合法」是对着一个它没看见的状态在指路，它该做的是重读）
+          ③ 迁移白名单 ◄─ LEGAL_TRANSITIONS                     → RULE-STATE-TRANSITION（表里没有的路，说别的障碍都是指错方向）
+          ④ 审批动作  ◄─ 进入 approved/rejected 需对应角色且不得自批  → RULE-APPROVAL-AUTHORITY
+             申请人校验 → permission_denied / RULE-ACTOR-IS-REQUESTER
+          ⑤ 审批完成  ◄─ apps.requires_approval + ticket.approval_state  → RULE-APPROVAL-REQUIRED（只守 provisioning 及之后）
+          ⑥ 申请事由  ◄─ 进入 awaiting_approval/approved 不得为空     → RULE-REASON-REQUIRED
+          ⑦ 额外约束  ◄─ 不能跳过 provisioning 直接 active          → RULE-NO-DIRECT-ACTIVE
           UPDATE tickets + INSERT ticket_changes + operations.committed
         COMMIT
+
+  ③ 与 ④ 曾经是两份手写的规则副本，顺序还不一样（③ 把版本放最后），
+  结果 1632 个组合里有 766 个两处报的不是同一条规则：版本过期时 ③ 说「迁移不合法」。
+  见 docs/RETROSPECTIVE.md 2.12。
 ```
 
 失败时 `operations.status='failed'` 并留下 `error_json`，**同一个 operation_id 之后不能再被当作新动作使用**。

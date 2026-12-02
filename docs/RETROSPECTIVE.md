@@ -191,6 +191,48 @@ D 组多一次 `tool:search_policy` 与一条 `state:recovered_after_timeout`，
 教训：**对比功能的验收标准不是「两个东西都在屏幕上」，而是「能指出差在哪」**。
 只并排不对齐，等于把找差异的工作留给看的人。
 
+### 2.12 同一套业务规则写了两份，顺序还不一样
+
+准备做模型路由实验（同一批题换模型看通过率与成本）之前，先想验证一件事：C 组的机制
+收益来自「模型在烧掉 operation_id 之前就看到真正会拦住它的那条规则」。如果前置校验和
+数据库判的不是同一条规则，这个收益就无从谈起——所以写了个穷举脚本，5 张工单 × 9 个目标
+状态 × 3 个操作者 × 2 个版本 × 有/无事由 = **1632 个组合**，每个组合各跑一次
+`runtime._precheck` 与 `store.apply_change`，比较两边报的 `rule_id`：
+
+**766 个组合两边报的不是同一条规则。** 分布只有三类，全是同一个根因：
+
+| 前置校验说 | 数据库说 | 例数 |
+| --- | --- | ---: |
+| `RULE-STATE-TRANSITION` | `RULE-VERSION-MATCH` | 588 |
+| `RULE-ACTOR-IS-REQUESTER` | `RULE-VERSION-MATCH` | 142 |
+| `RULE-APPROVAL-AUTHORITY` | `RULE-VERSION-MATCH` | 36 |
+
+典型例：`('T-3001', 'approved' -> 'active', 'E-1001', version=4, 无事由)` —— 提交的版本已过期，
+前置校验却告诉模型「approved 不能直接变 active」。模型照着这句话会去改目标状态，
+越改越错，而真正要做的只是重读工单。C 组的机制在这里实际上是在误导。
+
+**为什么会这样**：`apply_change` 里的检查是第一次写的，顺序是 版本 -> 合法性 -> 审批 -> …
+后来做 C 组前置校验时，是照着「业务上哪条更根本」重写的第二份，把合法性放在了最前面。
+两份都「对」，只是顺序不同——而顺序就是这个机制的全部意义所在。
+
+**修法**：把规则抽成 `store.check_rules(ticket, app, actor_role, req) -> list[Problem]`，
+`apply_change` 和 `runtime._precheck` 都调它。函数 docstring 里写明理由：
+
+> There is exactly one copy of these rules, and both the database and the group-C pre-check
+> call this function. A second copy is how a pre-check ends up naming a different obstacle
+> than the write would: the two drift apart silently, and the model is told to fix the wrong
+> thing while the run still looks normal.
+
+顺序改成**版本第二**（仅次于「工单存在」），注释写的是：版本过期的意思是「你读到的是旧状态」，
+对着一个它没看见的状态说「这个迁移不合法」，是在替它指一个它不该去修的方向。
+
+`scripts/_drift_probe.py` 用完改成正式用例 `tests/test_rule_parity.py`（同一张 1632 例的网格，
+断言零分歧，并断言网格本身不少于 1000 例，免得以后被稀释成一个跑得过的空壳），实测 0.73 秒。
+
+教训：**两份「都对」的实现不是冗余，是还没分叉的 bug**。它们只在两边输入恰好一致时表现为
+「都对」，而这类代码最常见的输入恰恰是不一致的那些（版本过期、状态已变）。
+靠人 review 看不出两份的差异，只能靠穷举比对；写完就该留着当用例，而不是删掉脚本。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，
