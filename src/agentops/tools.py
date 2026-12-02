@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from .domain import TOOL_ROLES, WriteRequest
 from .errors import DomainError, ErrorClass
-from .store import Store
+from .ports import World
 
 
 @dataclass
@@ -130,7 +130,7 @@ class ToolSpec:
 
 
 class ToolRegistry:
-    def __init__(self, store: Store, run_id: str, tickets_under_test: list[str] | None = None):
+    def __init__(self, store: World, run_id: str, tickets_under_test: list[str] | None = None):
         self.store = store
         self.run_id = run_id
         self.domain = store.domain
@@ -250,7 +250,14 @@ class ToolRegistry:
                                "error_class": "param_invalid"})
             return ToolResult(False, error_class=ErrorClass.PARAM_INVALID,
                               rule_id="RULE-ARGS-SCHEMA", message=problem)
-        result = spec.handler(args)
+        try:
+            result = spec.handler(args)
+        except DomainError as err:
+            # A world that cannot answer says so by raising (see ports.World). That is a
+            # tool result, not a run-ending crash: the model has to be told the state is
+            # unknown so it can stop, instead of the process dying with the answer in flight.
+            result = ToolResult(False, error_class=err.error_class, rule_id=err.rule_id,
+                                message=err.message, retryable=err.retryable)
         data, truncated, rows_returned, rows_total = apply_trim(result.data, spec.trim) \
             if result.ok else (None, False, None, None)
         if result.ok:

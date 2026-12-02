@@ -10,7 +10,7 @@ from .config import Budget
 from .domain import WriteRequest
 from .errors import ErrorClass
 from .llm import ModelClient, ModelResponse, ToolCall
-from .store import Store
+from .ports import LedgerWorld
 from .tasks import Fault, TaskSpec
 from .tools import ToolRegistry, ToolResult
 
@@ -103,7 +103,7 @@ class UserSim:
 
 
 class AgentRuntime:
-    def __init__(self, store: Store, client: ModelClient, task: TaskSpec, *,
+    def __init__(self, store: LedgerWorld, client: ModelClient, task: TaskSpec, *,
                  group: str = "A", budget: Budget | None = None, run_id: str | None = None,
                  durable: bool = False, deterministic_ids: bool = False):
         self.store = store
@@ -191,7 +191,7 @@ class AgentRuntime:
 
     # -- suspend / resume -------------------------------------------------
     @classmethod
-    def from_state(cls, store: Store, client: ModelClient, task: TaskSpec,
+    def from_state(cls, store: LedgerWorld, client: ModelClient, task: TaskSpec,
                    snap: dict) -> "AgentRuntime":
         """Rebuild a runtime in a brand new process from what the database kept."""
         # The budget is read back from the run, not defaulted: whatever ceiling the first

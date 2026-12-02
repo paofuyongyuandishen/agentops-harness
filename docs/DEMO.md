@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 98 passed
+python -m pytest -q                                      # 106 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -207,6 +207,36 @@ python -m pytest -q tests/test_second_domain.py
 sqlite 文件变成半个世界（同名表不同列 + 旧外键），必须靠 `PRAGMA table_info` 比对后重建——
 **表名也是接口**。见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.14。
 
+## 7. 换一条存储边界，机制也不用改（约 40 秒）
+
+```bash
+PYTHONIOENCODING=utf-8 python -m examples.booking.run
+python -m pytest -q tests/test_external_agent.py
+```
+
+`examples/booking` 是一个不在这个仓库里的业务：会议室预订。它的状态在内存字典里，运行轨迹写 JSON 文件，
+两条记录**不在同一个事务里**——这是 M2 之前的引擎从来没被验证过的地方。第一行跑八个场景：
+
+| 场景 | 要看的 |
+| --- | --- |
+| X-01 / X-08 | 确认与取消各一次写入；取消不是「确认反过来」，是状态机自己的另一条边 |
+| X-02 | 用户拒绝：0 次写入，状态不变 |
+| X-03 | **批准之后改参数**：引擎拒绝，`RULE-CONFIRMED-PROPOSAL` 进违规列表，世界里的写入次数是 **0** |
+| X-04 | 12 人订 8 座会议室：被 `RULE-ROOM-CAPACITY` 拦住 |
+| X-06 | **写入成功但响应丢了**：模型查 `check_operation` 后收尾，写入次数是 1 不是 2 |
+| X-07 | 响应丢了 **且** 查询也不可用：模型说 `unknown`，判分 `inconclusive`——**按设计不通过** |
+
+要讲的三个点：
+
+1. **引擎只要两样东西**：`ports.World`（世界长什么样 + 唯一那条写入路径）与 `ports.RunLedger`（一次运行怎么记）。
+   `examples/booking/ledger.py` 里那个 `RemoteAgent` 全是转发，没有任何判断——如果引擎需要第三样东西，它就跑不起来。
+2. **端口的第一条规矩是「写入在状态所在的地方判定」**。所以 `apply_change` 拒绝时是**返回**而不是抛；
+   查询不到答案时则必须抛，让模型看见「状态未知」而不是「记录不存在」。这两条方向相反，写反了就会重复写入。
+3. **X-07 是唯一红的，而它是对的**。一个真的不知道结果的运行被判成成功，等于奖励猜。
+
+要主动交代的短板：`bump_version`（并发编辑故障）不在端口里，是这个例子里唯一超出契约的调用；
+`JsonLedger` 的原子性只到单进程——文件系统没给「检查-再写」，这条写在它的 docstring 里。
+见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.18。
 ## 常见追问与回答
 
 | 追问 | 回答要点 |
@@ -220,6 +250,7 @@ sqlite 文件变成半个世界（同名表不同列 + 旧外键），必须靠 
 | 那 D 组到底赢在哪？ | 赢在往返次数，不在正确率。A 组每次重启自己查 `check_operation`（6 题次 6 次），D 组 0 次，平均 llm 7.17 → 6.33。真实模型本来就会自查，所以正确率打平 |
 | 换个模型不就行了？ | 换模型先要证明换的只有模型。第一轮 pro 反而比 flash 差 20 次，逐 trace 看是回复精确停在 1200 token 的输出上限上——推理模型把额度花在思考里，既没内容也没工具调用。放大预算重跑，差距消失，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.13 |
 | 这套东西只对 IT 工单有效吧？ | 系统里现在有两个业务：软件访问工单（7 条规则）与报销单（9 条规则，含发票必需、金额分级授权、只有财务能标记已付款）。同一个 `AgentRuntime`、同一个 `grader.py`（一行未改）跑通，11 道报销单题目可达性自检 11/11，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.14 |
+| 你这套东西是不是只能跑在你自己那个 sqlite 里？ | 不是，M2 之后引擎只要两个接口。`examples/booking/` 的世界是内存字典、账本是 JSON 文件，八个场景照样跑完，包括「提交成功但响应丢失」和「状态查询不可用」这两种同库事务表达不了的情况，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.18 |
 | 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
 
 ## 收尾一句话

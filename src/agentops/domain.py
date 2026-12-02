@@ -94,28 +94,71 @@ class Domain:
             missing="、".join(missing), ask=self.tool_names["ask"])
 
 
+# Registration, not a hard-coded list. The engine used to know the names "desk" and
+# "expense" by heart and picked one by looking at the first word of a fixture filename,
+# which meant a business living outside this repository could not be run at all -- and a
+# business inside it could be added only by editing the engine. A domain now says which
+# fixture filenames are its own; everything else asks the registry.
 _CACHE: dict[str, Domain] = {}
+# fixture filename prefix -> domain slug. Filled by register().
+_BY_PREFIX: dict[str, str] = {}
+# Separate from _CACHE on purpose: a caller may register its own world before anything
+# asks for a built-in one, and that must not make "desk" unreachable.
+_BUILTINS_LOADED = False
+
+
+def register(dom: Domain, *, fixture_prefix: str | None = None) -> Domain:
+    """Put a business on the engine's map. Call it once per process, at import time.
+
+    ```python
+    domain.register(MY_DOMAIN, fixture_prefix="booking_")
+    ```
+
+    A domain that names no prefix is reachable only by its slug, which is the honest
+    position for a business whose fixtures are not laid out in files at all.
+    """
+    _CACHE[dom.slug] = dom
+    prefix = fixture_prefix if fixture_prefix is not None else f"{dom.slug}_"
+    if prefix:
+        _BY_PREFIX[prefix] = dom.slug
+    return dom
+
+
+def _autoload() -> None:
+    """Import the two businesses that ship with the harness, once.
+
+    Lazy on purpose: `import agentops` should not drag in every domain module, and a
+    caller who registers its own world should not have to fight the built-ins for it.
+    """
+    global _BUILTINS_LOADED
+    if _BUILTINS_LOADED:
+        return
+    _BUILTINS_LOADED = True
+    from .domains import desk, expense  # noqa: F401  (imported for their side effect)
+    register(desk.DOMAIN, fixture_prefix="desk_")
+    register(expense.DOMAIN, fixture_prefix="expense_")
 
 
 def get(slug: str) -> Domain:
-    """Import the domain on demand: a domain module needs nothing from the engine, and
-    the engine must not hard-import every business that happens to exist."""
-    if slug not in _CACHE:
-        if slug == "desk":
-            from .domains import desk as mod
-        elif slug == "expense":
-            from .domains import expense as mod
-        else:
-            raise KeyError(f"unknown domain: {slug}")
-        _CACHE[slug] = mod.DOMAIN
-    return _CACHE[slug]
+    """The domain registered under this slug. Raises KeyError if nobody registered it."""
+    _autoload()
+    try:
+        return _CACHE[slug]
+    except KeyError:
+        known = ", ".join(sorted(_CACHE)) or "none"
+        raise KeyError(f"unknown domain: {slug} (registered: {known})") from None
 
 
-def for_fixture(path: str | None) -> Domain:
-    """A task names the fixture it runs against, and that file names its business."""
+def for_fixture(path: str | None, *, default: str = "desk") -> Domain:
+    """A task names the fixture it runs against; the filename says whose world it is."""
+    _autoload()
     name = str(path or "").replace(chr(92), "/").rsplit("/", 1)[-1]
-    return get("expense" if name.startswith("expense") else "desk")
+    for prefix, slug in sorted(_BY_PREFIX.items(), key=lambda kv: -len(kv[0])):
+        if name.startswith(prefix):
+            return _CACHE[slug]
+    return get(default)
 
 
 def slugs() -> list[str]:
-    return ["desk", "expense"]
+    _autoload()
+    return sorted(_CACHE)

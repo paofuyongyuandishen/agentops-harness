@@ -373,3 +373,65 @@ python -m pytest tests/test_web.py -q
 ```
 
 `tests/test_web.py` 用 `AGENTOPS_WEB_RUNS` 指向 `runs/_webtest`，不污染正式运行记录。
+
+## 14. 仓库外 Agent：端口与外部实现（M2）
+
+到 M1 为止，引擎能跑的前提是一条没被写下来的假设：**业务行、操作账本与运行轨迹在同一个 SQLite 文件里**。
+它们确实一直在同一个文件里，所以这条假设从来没被违反过，也就一直没被发现。
+一旦业务在别人的服务后面，或者在另一个进程另一个库里，这条假设就直接消失：远端已经提交、本地只收到超时，
+「同一个事务」这件事根本不存在。
+
+### 引擎真正要求的三样东西
+
+`src/agentops/ports.py` 把这三样写成两个 Protocol。它们不是新增的抽象层，只是把已经在用的调用点写清楚。
+
+| 端口 | 回答什么 | 谁实现 |
+| --- | --- | --- |
+| `World` | 世界长什么样（`get_record` / `get_resource` / `get_person` / `search_policies`），以及唯一那条写入路径（`apply_change` / `get_operation` / `snapshot_state`） | `Store`，以及任何实现这七个方法的对象 |
+| `Domain` | 这套业务叫什么、有哪些状态、六个工具分别叫什么、规则是什么 | `domains/desk.py`、`domains/expense.py`、`examples/booking/domain.py` |
+| `RunLedger` | 一次运行怎么记（`start_run` / `save_snapshot` / `save_checkpoint` / `claim_pending` / `release_pending` / `load_state` / `list_runs` / `get_run`） | `Store`、`examples/booking/ledger.py` 的 `JsonLedger` |
+
+`LedgerWorld = World + RunLedger` 就是 `AgentRuntime.__init__` 拿的那个参数，`serves_both(obj)` 一句话自检。
+
+port 的 docstring 里写了两条实现必须遵守的规矩，两条都是关于诚实、不是关于形状：
+
+1. **写入在状态所在的地方判定。** `apply_change` 必须在同一个事务里对着它即将修改的那一行判规则，并把拒绝**返回**而不是抛出。
+   「这里读、那里判」是两个人同时认为版本还有效的标准写法。
+2. **不知道的答案不是成功。** 远端超时后，`get_operation` 必须回答它手上真有的记录，不能回答调用方希望的那条；
+   读不到就必须抛。引擎靠读这个来恢复，这里客气地猜一下就会变成重复写入。
+
+写完这两条才发现第一版实现有个洞：`ToolRegistry.dispatch` 只在 `_update_status` 里把 `DomainError` 翻成工具结果，
+通用分支直接调 handler，于是「查询不可用就抛」照做之后，traceback 冒到 `runtime.run()` 外面，整个 run 死掉。
+现在 `dispatch` 统一接了 `DomainError`（详见 [RETROSPECTIVE.md](RETROSPECTIVE.md) §2.18）。
+
+### 域发现是一个注册表，不是一份名单
+
+`domain.get(slug)` 原来是 `if slug == "desk" ... elif "expense"`，`for_fixture` 认 fixture 文件名前缀，
+等于引擎认识「desk」「expense」这两个字。现在是：
+
+```python
+from agentops import Domain, register
+register(MY_DOMAIN, fixture_prefix="booking_")   # 前缀可选，默认 slug + "_"
+```
+
+内置的两个域在第一次 `get()` 时自己走同一条路注册（`_autoload`）；调用方先注册自己的世界，不会让内置的变得不可达。
+
+### 一个跑得起来的反例：`examples/booking/`
+
+| 文件 | 是什么 |
+| --- | --- |
+| `domain.py` | 会议室预订：`requested → confirmed / rejected / cancelled`，四条自己的规则（容量、用途、审批人不能是申请人、状态机） |
+| `world.py` | `RemoteBookingWorld`：内存字典 + `operations` 幂等表，外加 `lose_response_at`（提交成功后响应丢失）与 `blind_lookup`（状态查询不可用） |
+| `ledger.py` | `JsonLedger`（临时文件 + rename）+ `RemoteAgent`（把世界与账本拼成一个对象） |
+| `run.py` | 八个场景一条命令跑完，脚本化响应，不花 token |
+
+八个场景的结果（`python -m examples.booking.run`）：七个判分通过；X-07 **按设计不通过**——
+写入响应丢失、查询也不可用，模型把结果说成 `unknown`，判分 `inconclusive`。
+一个真的不知道结果的运行，被判成成功才是错的。
+
+### 边界
+
+`bump_version` 不在任何一个端口里。runtime 用它注入「读完之后别人改了这条记录」，是引擎唯一一处超出两个 Protocol 的调用；
+仓库外的 world 可以不实现，代价是这一种故障跑不了。`JsonLedger` 的原子性也比 `Store` 弱一档：单进程内锁 + rename 够用，
+两个进程共享同一个 JSON 文件就不够了——文件系统没有给「检查-再写」。这两点都写在代码的 docstring 里，而不是留给读者去猜。
+

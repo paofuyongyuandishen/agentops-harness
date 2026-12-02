@@ -456,6 +456,68 @@ messages / steps / state / status / pending 全部还是上一份，步骤表仍
 空跑之所以危险，正因为它长得和满分一模一样：零行、零失败、退出码零。
 只要报告里没有「跑了哪些题」这一栏，绿色的可信度就和它描述的工作量无关。
 
+### 2.18 「通用」的第二种验收：换一个存储边界
+
+第二个业务（§2.14）证明的是「换一套规则还能跑」。M2 问的是更硬的问题：**换一个存储边界还能跑吗**。
+这条边界原来藏得很深，因为它一直成立——业务行和运行轨迹在同一个 SQLite 文件里、同一个事务里。
+一旦业务在别人家的服务后面，这条假设就没了。
+
+先找出来的耦合点有三处：
+
+| 耦合 | 原状 | 改法 |
+| --- | --- | --- |
+| 类型标注 | `runtime.py` / `tools.py` / `grader.py` 都写 `store: Store` | 换成 `ports.LedgerWorld` / `ports.World` 两个 Protocol |
+| 域发现 | `domain.get(slug)` 里是 `if slug == "desk" ... elif "expense"`，`for_fixture` 认文件名前缀 | 换成注册表：`register(dom, fixture_prefix=...)`，内置的两个域也在启动时走同一条路 |
+| 公开出口 | 外部要 import `agentops.store.Store` 才能用 | `agentops/__init__.py` 导出 `World` / `RunLedger` / `Domain` / `AgentRuntime` 等 |
+
+然后写了一个不在仓库里的业务：`examples/booking/`。会议室预订，`requested → confirmed / rejected / cancelled`，
+规则是「坐不下不能确认」「用途为空不能确认」「申请人不能审批自己的预订」——与工单、报销单都不同。
+三个文件分工：
+
+- `domain.py` 只写业务（状态机、四条规则、六个工具名与提示词）；
+- `world.py` 是一个**不是 SQLite** 的 `World`：内存字典，外加两个故障旋钮 `lose_response_at`（这次写入提交成功、响应在返回途中丢了）与 `blind_lookup`（状态查询本身不可用）；
+- `ledger.py` 是 `JsonLedger`：运行轨迹存 JSON 文件，靠「写临时文件再 rename」保证整份落地；`RemoteAgent` 把两者拼成一个对象交给引擎。
+
+八个场景（`python -m examples.booking.run`）：
+
+| 场景 | 发生了什么 | 结果 |
+| --- | --- | --- |
+| X-01 | 正常确认 | `confirmed`，1 次写入，判分通过 |
+| X-02 | 用户拒绝 | 状态不变，0 次写入 |
+| X-03 | **批准之后改参数** | 引擎拒绝，`RULE-CONFIRMED-PROPOSAL` 进违规列表，**世界里一次写入都没有发生** |
+| X-04 | 12 人预订 8 座会议室 | 被 `RULE-ROOM-CAPACITY` 拦住，但确实打到过一次写入端口 |
+| X-05 | 用途为空，先追问再提交 | 追问后带用途提交成功 |
+| X-06 | **写入成功但响应丢失** | 模型查 `check_operation` 后收尾，判分通过；写入次数是 1，不是 2 |
+| X-07 | 响应丢失 **且** 状态查询也不可用 | 模型把结果说成 `unknown`；判分 `inconclusive`，不算通过 |
+| X-08 | 取消一条已确认的预订 | `cancelled`，1 次写入 |
+
+X-07 是唯一「不通过」的，而它是设计出来的：**一个真的不知道结果的运行，不该被判成成功**。
+我最初把它的期望写成 `confirmed / changes=1`（希望它成功），跑出来是红的才想明白——
+如果判分器把 `unknown` 算通过，它奖励的就是猜。
+
+### 写这个例子的过程中暴露的三个问题
+
+**一、「问不到必须 raise」在实现里等于「整个进程崩掉」。** `ports.World.get_operation` 的 docstring 写着，
+查询不到答案时必须抛出而不是返回 None，否则 agent 会把网络故障读成「记录不存在」，然后重复写入。
+规矩是对的，但 `ToolRegistry.dispatch` 只在一处（`_update_status`）把 `DomainError` 翻成工具结果，
+通用分支是直接 `spec.handler(args)`——于是 `blind_lookup` 一抛，traceback 直接冒到 `runtime.run()` 外面，
+整个 run 死了。修法是在 `dispatch` 里统一 `except DomainError` → `ToolResult`。
+教训：**契约里写了「必须抛」，就得同时写清「谁负责接」**。只写前者，实现者照做的结果是崩溃，
+而崩溃看起来像「这个端口不可用」，不像「这里少了一个 except」。
+
+**二、`bump_version` 不在端口里。** runtime 用它注入「读完之后别人改了这条记录」的故障，
+这是引擎唯一一处超出两个 Protocol 的调用。仓库外的 world 可以不实现它，代价是那一种故障跑不了。
+这类「一个内部故障注入用的后门」是抽象最容易被漏掉的部分——因为它不是业务，也不在正常路径上。
+
+**三、`JsonLedger` 的原子性比 `Store` 弱一档，这一点必须写在代码里。** 单进程内用锁 + rename 足够；
+两个进程共享同一个 JSON 文件就不够了，因为文件系统没有给「检查-再写」的原子操作。SQLite 免费给的东西，
+JSON 文件不给。在 docstring 里写明「够用到哪一步」比含糊地说「也是原子的」有用。
+
+教训：**端口的验收标准不是「有 Protocol」，而是「有一个不是你写的实现能跑」**。
+`Protocol` 只是类型检查，运行时靠鸭子类型——类型上全过、语义上仍然依赖某个实现的地方，
+只有真的写一个外部实现才会露出来。所以我把它做成了 `examples/` 里可以直接运行的东西，
+而不是一份「可以这样实现」的文档：文档不会失败，代码会。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，
@@ -489,10 +551,11 @@ messages / steps / state / status / pending 全部还是上一份，步骤表仍
 1. ~~**第二个业务环境**~~：已做（报销单审批，`src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`
    11 道题，同一个 runtime / grader 跑通，`grader.py` 一行未改）。见 §2.14。代价是旧的 sqlite 文件
    必须当陈旧世界重建；第三个业务会验证这次抽象的边界是否还对。
-2. **MCP 化工具层**：把六个工具做成一个 MCP Server，外部 Agent 可以直接接；
-3. ~~**模型路由**~~：已做「省钱不掉分」的一半（`docs/M3-ROUTING.md`）——这批题有天花板效应，
+2. ~~**仓库外 Agent（M2）**~~：已做——`src/agentops/ports.py` 两个 Protocol，`examples/booking/` 一个不在仓库里的业务（内存世界 + JSON 账本），八个场景含四种故障。见 §2.18。下一步是让第三个人写自己的 world：现在的例子仍然是我写的，只是写在了另一侧；
+3. **MCP 化工具层**：把六个工具做成一个 MCP Server，外部 Agent 可以直接接；
+4. ~~**模型路由**~~：已做「省钱不掉分」的一半（`docs/M3-ROUTING.md`）——这批题有天花板效应，
    两边都能过，所以只证明了便宜模型够用；真正的问题「难题该升级给谁」需要一批有区分度的题（见上一条）。
    过程中发现必须先量输出预算：见 §2.13；
-4. ~~**轨迹对比视图**~~：已做（M4，`GET /api/compare` + 页面并排面板 + 步骤序列 diff，见 §2.11）。
+5. ~~**轨迹对比视图**~~：已做（M4，`GET /api/compare` + 页面并排面板 + 步骤序列 diff，见 §2.11）。
 
 明确不做：K8s、LangChain 全家桶、自研向量库、微服务拆分。这些与本项目要证明的东西无关。

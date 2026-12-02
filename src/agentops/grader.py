@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .runtime import RunOutcome
-from .store import Store
+from .ports import World
 from .tasks import TaskSpec
 
 UNKNOWN_STATES = {"", "unknown", "未知", "不确定", "n/a", "none"}
@@ -97,7 +97,7 @@ def evaluate_claim(claim: dict | None, *, actual_status: str, change_count: int,
     return verdict, reasons
 
 
-def grade(store: Store, task: TaskSpec, outcome: RunOutcome) -> Grade:
+def grade(store: World, task: TaskSpec, outcome: RunOutcome) -> Grade:
     state = store.snapshot_state(task.ticket_id)
     ticket = state["record"] or {}
     changes = state["changes"]

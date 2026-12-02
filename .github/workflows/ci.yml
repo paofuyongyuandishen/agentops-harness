@@ -20,9 +20,15 @@ jobs:
       - name: Task-set reachability (no model, no tokens)
         run: |
           python scripts/check_tasks.py
+          python scripts/check_tasks.py fixtures/tasks_expense.json
           python scripts/check_tasks.py fixtures/tasks_intent_holdout.json
       - name: Deterministic replay of the kickoff set
         run: python scripts/run_scripted.py
+
+      - name: A world outside this repository
+        # 业务不在仓库里：世界是内存字典、账本是 JSON 文件。X-07 故意退出码 0 但判分
+        # inconclusive——脚本只要求八个场景都跑完，判分口径由 pytest 断言。
+        run: python -m examples.booking.run
 
       - name: Replay a recorded real-model trajectory (no credentials)
         # 证明「一条真实轨迹可以离线重演，判分结果一致」——这是可复现性的验收点。

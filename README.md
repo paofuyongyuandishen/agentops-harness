@@ -28,7 +28,7 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 98 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告） |
+| 单元测试 | 106 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入） |
 | 第二个业务环境（报销单审批） | `src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
@@ -37,6 +37,7 @@
 | 跨模型对照（flash vs v4-pro，各 150 题次） | 默认 1200 token 输出上限下 flash 147/150、pro 127/150；但 pro 有 64 次回复被上限截断（59 次既无内容也无工具调用），放大到 6000 后重跑才是可比结果，见 `docs/M3-ROUTING.md` |
 | 运行预算与恢复 | `max_tokens` 之前只写在配置里、没人检查；恢复后预算回默认、截断计数归零。现在四道闸门都在主循环里、都会说明是哪一道停的，且随 run 一起持久化，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.15 |
 | 原子快照与并发审批 | 一次快照是一个事务（`store.save_snapshot`），进程死在写轨迹中途会退回上一份快照而不是留下半份；`POST /api/runs/{id}/input` 用 `claim_pending` 独占取走待办，accept 与 decline 同时到达只有一个生效，另一个 409 并把问题还回去，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.16 |
+| 仓库外 Agent（M2） | `ports.py` 定下引擎对世界与账本的全部要求（`World` / `RunLedger` 两个 Protocol），`examples/booking/` 是一个不在仓库里的业务：内存字典当世界、JSON 文件记账本，八个场景覆盖拒绝、批准后改参、容量不足、响应丢失、结果不可查与取消，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.18 |
 | 评测报告 | 筛不到任务时非零退出且不写报告；不存在的任务 id 直接报错；部分题没跑时 CSV 仍写全列，汇总分开报 `ran` / `not_run`，通过率只用真正跑过的题次做分母。`docs/M3-ROUTING.md` §4 的结论也改成只引同预算的两次重跑，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.17 |
 | 真实模型崩溃恢复（T-09/T-11 × A/D） | 真进程 `os._exit(9)` 死在提交后；A/D 都能跑完，D 少一次 `check_operation` 往返，见 `docs/M2-PERSISTENCE.md` §6 |
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；选中两条 run 可并排对比轨迹与数据库结果，并列出两条轨迹差在哪几步 |
@@ -107,6 +108,10 @@ PYTHONIOENCODING=utf-8 python scripts/check_tasks.py fixtures/tasks_expense.json
 PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_expense.json \
     --client scripted --script fixtures/scripts_expense.json --only E-01,E-04,E-07 \
     --out runs/_expense_smoke
+
+# 11) 仓库外 Agent：业务不在这个仓库里（不花 token）。世界的状态在内存里、
+#     运行轨迹写 JSON 文件，引擎只看两个接口
+PYTHONIOENCODING=utf-8 python -m examples.booking.run
 ```
 
 第 7 条是「可复现」的落地形态：录制文件里连「本次交换前服务端签发的 operation id」都记下来了，
@@ -206,6 +211,7 @@ export AGENTOPS_API_KEY=sk-...             # 也可写进 .env（已 gitignore�
 
 ```
 src/agentops/
+  ports.py          引擎对世界与账本的全部要求：World / RunLedger 两个 Protocol
   runtime.py        执行循环：显式状态、确认门、operation_id 守卫、故障注入与恢复
   domain.py         领域契约：状态机 / 规则 / 工具名与描述 / 提示词，由 fixture 决定加载哪一个
   domains/          每个业务一个模块：desk.py（软件访问工单，7 条规则）、expense.py（报销单，9 条规则）
@@ -219,6 +225,7 @@ src/agentops/
   web.py            FastAPI：POST /api/runs、GET /api/runs/{id}、POST /api/runs/{id}/input + 轨迹页
 fixtures/           业务数据（desk_base / expense_base）、任务集（tasks_m3 / tasks_expense）、脚本化响应
 docs/               基线报告与架构说明
+examples/booking/   仓库外的业务示例：自己的 Domain、内存里的世界、JSON 账本
 tests/              规则、守卫、负向对照的回归测试
 ```
 
@@ -262,6 +269,7 @@ tests/              规则、守卫、负向对照的回归测试
 - [docs/DEMO.md](docs/DEMO.md)：三分钟演示脚本——演示哪三段、每段讲什么、常见追问怎么答
 - [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md)：项目复盘——被现实推翻的五个判断，以及这份数据**不能**证明什么
 - 第二个业务环境：报销单审批（`fixtures/tasks_expense.json`）——回答「这套 harness 是通用的，还是只为工单量身定做」，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.14
+- 仓库外 Agent：[examples/booking](examples/booking)——业务在别人家的服务后面、运行轨迹不在同一个库里，引擎是否还成立，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.18
 
 ## 下一步
 
@@ -273,5 +281,6 @@ tests/              规则、守卫、负向对照的回归测试
 - ~~输入预算只在配置里、不进主循环~~：已修，四道闸门统一在 `_check_budget()`，且恢复后仍然生效（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.15）
 - ~~原子快照、并发审批的单一决定~~：已修，一次快照一个事务、待办问题只能被取走一次（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.16）
 - ~~评测筛选为空时失败退出、部分失败仍出完整报告、M3-ROUTING 末尾结论与 6000 预算主实验对齐~~：已修（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.17）
-- 下一步：M2 打通仓库外 Agent（三个公开接口 + 资源预订与取消场景）
-- 后续实验（本版不做）：通用插件接口、MCP 接入
+- ~~M2：打通仓库外 Agent（三个公开接口 + 资源预订与取消场景）~~：已完成，`examples/booking/` 可一条命令跑完八个场景（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.18）
+- 下一步：M3 公开 alpha（打包与许可证、发行名避开 PyPI 上的 `agentops`、默认脱敏、Web 只监听本机）
+- 后续实验（本版不做）：LangGraph 适配器、MCP 接入

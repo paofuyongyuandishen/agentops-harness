@@ -15,6 +15,7 @@ runs/*.sqlite-wal
 runs/web/
 runs/_webtest/
 runs/_*
+examples/booking/out/
 runs/**/*.sqlite
 runs/**/*.sqlite-shm
 runs/**/*.sqlite-wal
