@@ -31,7 +31,7 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 116 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入、录制脱敏、发行名与打包契约） |
+| 单元测试 | 119 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入、录制脱敏、发行名 / 许可证 / README 安装行 / 扩展指南的打包契约） |
 | 第二个业务环境（报销单审批） | `src/agentops_harness/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
@@ -277,6 +277,12 @@ tests/              规则、守卫、负向对照的回归测试
 - [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md)：项目复盘——被现实推翻的五个判断，以及这份数据**不能**证明什么
 - 第二个业务环境：报销单审批（`fixtures/tasks_expense.json`）——回答「这套 harness 是通用的，还是只为工单量身定做」，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.14
 - 仓库外 Agent：[examples/booking](examples/booking)——业务在别人家的服务后面、运行轨迹不在同一个库里，引擎是否还成立，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.18
+- 改名、打包与默认安全：见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19、§2.20 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §15
+- 想自己加一个业务域？[CONTRIBUTING.md](CONTRIBUTING.md) 里有一份可以直接照抄的 `Domain` 骨架与三条提交规矩
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
 
 ## 下一步
 

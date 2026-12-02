@@ -64,3 +64,31 @@ def test_the_runtime_dependency_list_is_short_and_honest():
     manifest = _manifest()
     assert manifest["project"]["dependencies"] == ["pydantic>=2"]
     assert "fastapi" in " ".join(manifest["project"]["optional-dependencies"]["web"])
+
+def test_the_licence_is_in_the_repository_and_the_manifest_points_at_it():
+    # A package with no licence file installs fine and cannot legally be used. The manifest
+    # field alone is not enough either: PyPI needs the file itself to show the text.
+    manifest = _manifest()
+    assert manifest["project"]["license"] == {"file": "LICENSE"}
+    text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert text.startswith("MIT License")
+    assert "Permission is hereby granted" in text
+
+
+def test_the_readme_installs_the_name_the_manifest_ships():
+    # The install line is the one instruction every reader follows. Letting it name the old
+    # package is worse than having no line at all: `pip install agentops` succeeds and
+    # installs somebody else's project.
+    name = _manifest()["project"]["name"]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"pip install {name}" in readme
+    assert "pip install agentops " not in readme
+
+
+def test_a_contributor_can_find_out_how_to_add_a_domain():
+    # The Domain registry is the extension point; if the only description of it is in the
+    # source, nobody outside this repository will get far enough to use it.
+    guide = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "register(" in guide
+    assert "ports.World" in guide or "World" in guide
+    assert "python -m pytest" in guide
