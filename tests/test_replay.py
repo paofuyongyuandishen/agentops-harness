@@ -58,7 +58,7 @@ def _row(tool, args, issued=None):
 def test_recorded_trajectory_replays_without_credentials(tmp_path):
     outcome, result, snap = _run(tmp_path, 'M3-01', CASSETTES / 'M3-01.jsonl')
     assert result.passed, result.reasons
-    assert snap['ticket']['status'] == 'provisioning'
+    assert snap['record']['status'] == 'provisioning'
     assert len(snap['changes']) == 1
 
 
@@ -77,7 +77,7 @@ def test_fabricated_operation_id_is_caught_by_the_claim_check(tmp_path):
                                 'cited_rules': []}, issued='op_signed_1'),
     ]
     outcome, result, snap = _run(tmp_path, 'M3-01', _cassette(tmp_path, rows))
-    assert snap['ticket']['status'] == 'provisioning' and len(snap['changes']) == 1
+    assert snap['record']['status'] == 'provisioning' and len(snap['changes']) == 1
     assert not result.passed
     assert result.claim_verdict == 'contradicted'
     assert any('no record' in reason for reason in result.reasons)

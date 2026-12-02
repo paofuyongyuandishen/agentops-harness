@@ -50,7 +50,7 @@ def test_scripted_run_completes_through_the_api():
     d = _wait(client, run_id, accept)
     assert d["status"] == "completed", d.get("answer")
     assert d["grade"]["passed"] is True, d["grade"]["reasons"]
-    assert d["ticket"]["status"] == "provisioning"
+    assert d["record"]["status"] == "provisioning"
     assert len(d["changes"]) == 1
     # the trace is what the page renders: it must name the write and the issued id
     names = [s["name"] for s in d["steps"] if s["kind"] == "state"]
@@ -92,7 +92,7 @@ def test_compare_puts_two_runs_side_by_side():
     left, right = d["runs"]
     assert [x["task_id"] for x in (left, right)] == ["T-01", "T-01"]
     # both got to the same database state through their own recorded steps
-    assert left["ticket_status"] == right["ticket_status"] == "provisioning"
+    assert left["record_status"] == right["record_status"] == "provisioning"
     assert left["change_count"] == right["change_count"] == 1
     assert left["passed"] is True and right["passed"] is True
     assert left["claim_verdict"] == "consistent"

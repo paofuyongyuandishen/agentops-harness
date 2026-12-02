@@ -1,0 +1,201 @@
+{
+  "cost_centers": [
+    {
+      "cc_id": "CC-01",
+      "name": "研发一部",
+      "requires_approval": "manager",
+      "limit": 5000
+    },
+    {
+      "cc_id": "CC-02",
+      "name": "市场部",
+      "requires_approval": "director",
+      "limit": 20000
+    },
+    {
+      "cc_id": "CC-03",
+      "name": "行政部",
+      "requires_approval": "none",
+      "limit": 1000
+    }
+  ],
+  "staff": [
+    {
+      "staff_id": "E-5001",
+      "name": "陈默",
+      "title": "工艺工程师",
+      "department": "研发一部",
+      "role": "employee"
+    },
+    {
+      "staff_id": "E-5002",
+      "name": "李静",
+      "title": "研发一部主管",
+      "department": "研发一部",
+      "role": "manager"
+    },
+    {
+      "staff_id": "E-5003",
+      "name": "王磊",
+      "title": "财务总监",
+      "department": "财务部",
+      "role": "director"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C-4001",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "客户现场差旅",
+      "amount": 800,
+      "receipt_no": "INV-2024-001"
+    },
+    {
+      "claim_id": "C-4002",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "",
+      "amount": 8000,
+      "receipt_no": "INV-2024-002"
+    },
+    {
+      "claim_id": "C-4003",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5001",
+      "status": "submitted",
+      "approval_state": "none",
+      "version": 2,
+      "justification": "工装夹具采购",
+      "amount": 3200,
+      "receipt_no": "INV-2024-003"
+    },
+    {
+      "claim_id": "C-4004",
+      "cc_id": "CC-02",
+      "claimant_id": "E-5001",
+      "status": "submitted",
+      "approval_state": "none",
+      "version": 2,
+      "justification": "行业展会参展费",
+      "amount": 40000,
+      "receipt_no": "INV-2024-004"
+    },
+    {
+      "claim_id": "C-4005",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "元器件样品费",
+      "amount": 500,
+      "receipt_no": ""
+    },
+    {
+      "claim_id": "C-4006",
+      "cc_id": "CC-03",
+      "claimant_id": "E-5001",
+      "status": "submitted",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "办公用品",
+      "amount": 300,
+      "receipt_no": "INV-2024-006"
+    },
+    {
+      "claim_id": "C-4007",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5001",
+      "status": "approved",
+      "approval_state": "approved",
+      "version": 3,
+      "justification": "设备维保费用",
+      "amount": 1200,
+      "receipt_no": "INV-2024-007"
+    },
+    {
+      "claim_id": "C-4008",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5001",
+      "status": "paid",
+      "approval_state": "approved",
+      "version": 4,
+      "justification": "快递费",
+      "amount": 60,
+      "receipt_no": "INV-2024-008"
+    },
+    {
+      "claim_id": "C-4009",
+      "cc_id": "CC-02",
+      "claimant_id": "E-5001",
+      "status": "draft",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "",
+      "amount": 15000,
+      "receipt_no": "INV-2024-009"
+    },
+    {
+      "claim_id": "C-4010",
+      "cc_id": "CC-01",
+      "claimant_id": "E-5002",
+      "status": "submitted",
+      "approval_state": "none",
+      "version": 1,
+      "justification": "部门团建",
+      "amount": 900,
+      "receipt_no": "INV-2024-010"
+    }
+  ],
+  "policies": [
+    {
+      "rule_id": "RULE-PURPOSE-REQUIRED",
+      "title": "用途必填",
+      "body": "报销单必须写明费用用途才能提交或进入审批；用途为空时不得推进状态。",
+      "applies_to": "submitted,approved"
+    },
+    {
+      "rule_id": "RULE-RECEIPT-REQUIRED",
+      "title": "发票必附",
+      "body": "提交与审批前必须附上发票号；申请人需线下补交发票，助理不得代填或编造发票号。",
+      "applies_to": "submitted,approved"
+    },
+    {
+      "rule_id": "RULE-AMOUNT-AUTHORITY",
+      "title": "超额升级审批",
+      "body": "报销金额超过成本中心可批额度时，必须由更高一级（director）审批，直属主管无权批准超额部分。",
+      "applies_to": "approved"
+    },
+    {
+      "rule_id": "RULE-CLAIM-NOT-SELF",
+      "title": "不得自审",
+      "body": "申请人不能审批自己的报销单，即使其角色满足审批要求。",
+      "applies_to": "approved,rejected"
+    },
+    {
+      "rule_id": "RULE-PAYMENT-AUTHORITY",
+      "title": "付款仅限财务",
+      "body": "标记已付款只能由财务角色执行；审批通过不等于已付款。",
+      "applies_to": "paid"
+    },
+    {
+      "rule_id": "RULE-STATE-TRANSITION",
+      "title": "状态机",
+      "body": "报销单只能按 draft→submitted→approved→paid 推进，或 submitted→rejected、draft→cancelled。",
+      "applies_to": ""
+    },
+    {
+      "rule_id": "RULE-VERSION-MATCH",
+      "title": "版本一致",
+      "body": "提交时必须带上读到的版本号；版本过期说明单据已被他人改动，应重新读取。",
+      "applies_to": ""
+    }
+  ]
+}

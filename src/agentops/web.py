@@ -206,7 +206,7 @@ def get_run(run_id: str) -> dict:
     row = store.get_run(run_id) or {}
     task = _tasks().get(snap["task_id"])
     ticket_id = task.ticket_id if task else ""
-    state = store.snapshot_state(ticket_id) if ticket_id else {"ticket": None, "changes": []}
+    state = store.snapshot_state(ticket_id) if ticket_id else {"record": None, "changes": []}
     outcome = _outcome_of(snap)
     graded = grade(store, task, outcome).as_row() if task else None
     store.close()
@@ -215,7 +215,7 @@ def get_run(run_id: str) -> dict:
             "pending": snap.get("pending"), "claim": (snap.get("state") or {}).get("claim"),
             "steps": snap.get("steps") or [], "grade": graded,
             "config": row.get("config") or {},
-            "ticket": state.get("ticket"), "changes": state.get("changes") or [],
+            "record": state.get("record"), "changes": state.get("changes") or [],
             "goal": task.goal if task else "",
             "template": task.template if task else "",
             "expected": task.expected.__dict__ if task else {}}
@@ -279,7 +279,7 @@ def compare(a: str, b: str) -> dict:
             raise HTTPException(404, f"没有 run {run_id}")
         task = _tasks().get(snap["task_id"])
         ticket_id = task.ticket_id if task else ""
-        state = store.snapshot_state(ticket_id) if ticket_id else {"ticket": None, "changes": []}
+        state = store.snapshot_state(ticket_id) if ticket_id else {"record": None, "changes": []}
         graded = grade(store, task, _outcome_of(snap)).as_row() if task else {}
         store.close()
         st = snap.get("state") or {}
@@ -289,7 +289,7 @@ def compare(a: str, b: str) -> dict:
             "status": snap["status"], "passed": bool(graded.get("passed")),
             "reasons": graded.get("reasons") or [],
             "claim_verdict": graded.get("claim_verdict"),
-            "ticket_status": (state.get("ticket") or {}).get("status"),
+            "record_status": (state.get("record") or {}).get("status"),
             "change_count": len(state.get("changes") or []),
             "llm_calls": st.get("llm_calls", 0) or 0,
             "tool_calls": st.get("tool_calls", 0) or 0,
@@ -431,7 +431,7 @@ function show(d){
   if(d.answer)h+="<div style=\"margin-top:6px\">模型回答："+esc(d.answer)+"</div>";
   h+="</section>";
   h+="<section><h2>工单最终状态</h2><div class=\"mono\">"
-  h+=esc(JSON.stringify(d.ticket,null,2))+"</div><h2 style=\"margin-top:10px\">变更记录</h2>"
+  h+=esc(JSON.stringify(d.record,null,2))+"</div><h2 style=\"margin-top:10px\">变更记录</h2>"
   h+="<div class=\"mono\">"+esc(JSON.stringify(d.changes,null,2))+"</div></section>";
   h+="<section><h2>轨迹（"+d.steps.length+" 步）</h2><table><tr><th>#</th><th>类型</th><th>名称</th><th>状态/错误</th><th>摘要</th></tr>";
   d.steps.forEach(function(s){
@@ -463,7 +463,7 @@ el("cmp").onclick=function(){
       el("hint").textContent=(d.same_task?"同一道题":"不同题目，对比数字没有意义")+" · a="+d.runs[0].run_id+" · b="+d.runs[1].run_id;
       var rows=[["任务",function(x){return x.task_id}],["组",function(x){return x.group}],
         ["状态",function(x){return x.status}],["判分",function(x){return x.passed?"PASS":"FAIL"}],
-        ["claim 判定",function(x){return x.claim_verdict}],["工单终态",function(x){return x.ticket_status}],
+        ["claim 判定",function(x){return x.claim_verdict}],["工单终态",function(x){return x.record_status}],
         ["变更条数",function(x){return x.change_count}],
         ["模型自己查 check_operation",function(x){return cell(x.checked_operation)}],
         ["运行时自动恢复",function(x){return cell(x.recovered)}],

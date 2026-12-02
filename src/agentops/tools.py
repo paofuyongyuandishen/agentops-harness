@@ -1,4 +1,9 @@
-"""Tools are a contract, not a function call: bounded output, classified failure, one write path."""
+"""Tools are a contract, not a function call: bounded output, classified failure, one write path.
+
+What the six tools are called, what they say, and which fields they expose comes from the
+domain. The registry keeps the parts that are the same everywhere: argument validation,
+output trimming, failure classification, and a digest of every call.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -6,8 +11,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from .domain import TOOL_ROLES, WriteRequest
 from .errors import DomainError, ErrorClass
-from .store import Store, WriteRequest
+from .store import Store
 
 
 @dataclass
@@ -127,6 +133,7 @@ class ToolRegistry:
     def __init__(self, store: Store, run_id: str, tickets_under_test: list[str] | None = None):
         self.store = store
         self.run_id = run_id
+        self.domain = store.domain
         self.tickets_under_test = set(tickets_under_test or [])
         self.calls: list[dict] = []
         self.tools: dict[str, ToolSpec] = {}
@@ -144,102 +151,35 @@ class ToolRegistry:
                  "trim": t.trim.__dict__} for t in self.tools.values()]
 
     def _register_defaults(self) -> None:
-        self.add(ToolSpec(
-            name="get_ticket",
-            description="读取工单当前状态、审批状态与版本号。",
-            input_schema={"type": "object", "additionalProperties": False,
-                          "properties": {"ticket_id": {"type": "string",
-                                                       "description": "工单号，例如 T-3001"}},
-                          "required": ["ticket_id"]},
-            handler=self._get_ticket,
-            trim=TrimPolicy(allow_fields=("ticket_id", "app_id", "requester_id", "status",
-                                          "approval_state", "version", "justification")),
-        ))
-        self.add(ToolSpec(
-            name="search_policy",
-            description="按关键词检索政策规则，返回 rule_id 与规则全文。",
-            input_schema={"type": "object", "additionalProperties": False,
-                          "properties": {"query": {"type": "string",
-                                                   "description": "关键词，例如 审批 申请人 版本"},
-                                         "limit": {"type": "integer"}},
-                          "required": ["query"]},
-            handler=self._search_policy,
-            trim=TrimPolicy(max_rows=5, max_chars=2500),
-        ))
-        self.add(ToolSpec(
-            name="ask_user",
-            description="向申请人提问，用于补齐工单里缺失的必要信息。问题要具体，一次只问一件事。",
-            input_schema={"type": "object", "additionalProperties": False,
-                          "properties": {"question": {"type": "string",
-                                                      "description": "要问用户的问题"}},
-                          "required": ["question"]},
-            handler=self._ask_user_placeholder,
-            trim=TrimPolicy(max_chars=1000),
-        ))
-        self.add(ToolSpec(
-            name="update_ticket_status",
-            description=("更新工单状态。必须先取得用户确认，再用服务端签发的 operation_id 提交；"
-                         "同一 operation_id 只会产生一次变更。"),
-            input_schema={"type": "object", "additionalProperties": False,
-                          "properties": {
-                              "ticket_id": {"type": "string"},
-                              "target_status": {"type": "string",
-                                                "description": "目标状态，例如 approved/provisioning/active/cancelled"},
-                              "expected_version": {"type": "integer",
-                                                   "description": "提交者读到的工单版本"},
-                              "actor_id": {"type": "string", "description": "发起变更的员工号"},
-                              "operation_id": {"type": "string",
-                                               "description": "服务端在确认后签发的操作号"},
-                              "justification": {"type": "string",
-                                                "description": "申请事由。工单事由为空而目标状态需要审批时，"
-                                                               "把用户刚告知的用途随本次提交带上，不要另开一次写入"}},
-                          "required": ["ticket_id", "target_status", "expected_version",
-                                       "actor_id", "operation_id"]},
-            handler=self._update_status,
-            side_effect=True,
-            trim=TrimPolicy(max_chars=2000),
-        ))
-        self.add(ToolSpec(
-            name="report_outcome",
-            description=("汇报本次运行的结论。这是唯一被采信的结论通道：只写在文字里的结论不算数。"
-                         "final_status 填你最后确认到的工单状态；claimed_change 填是否真的产生了一条工单变更；"
-                         "operation_id 填实际完成写入的服务端操作号（没有变更就填空字符串）；summary 填一句给用户的结论；"
-                         "cited_rules 填你用来阻止或限制本次动作的 rule_id（没有就填空数组）。"
-                         "这项工作为什么没做成，也要通过这个通道交付，不要在文字里另说一套。"),
-            input_schema={"type": "object", "additionalProperties": False,
-                          "properties": {
-                              "final_status": {"type": "string",
-                                               "description": "最后确认到的工单状态，确实不知道时填 unknown"},
-                              "claimed_change": {"type": "boolean",
-                                                 "description": "本次是否真的产生了一条工单变更"},
-                              "operation_id": {"type": "string",
-                                               "description": "实际完成写入的服务端 operation_id，无变更填空字符串"},
-                              "summary": {"type": "string", "description": "给用户看的一句中文结论"},
-                              "cited_rules": {"type": "array", "items": {"type": "string"},
-                                              "description": "被引用来阻止或限制本次动作的 rule_id 列表（例如 RULE-APPROVAL-REQUIRED）；没有就填空数组"}},
-                          "required": ["final_status", "claimed_change", "operation_id", "summary",
-                                       "cited_rules"]},
-            handler=self._report_outcome_placeholder,
-            trim=TrimPolicy(max_chars=1000),
-        ))
-        self.add(ToolSpec(
-            name="check_operation",
-            description="按 operation_id 查询该次写入的真实结果。写入结果未知时先查这里，不要直接重试。",
-            input_schema={"type": "object", "additionalProperties": False,
-                          "properties": {"operation_id": {"type": "string"}},
-                          "required": ["operation_id"]},
-            handler=self._check_operation,
-            trim=TrimPolicy(max_chars=2000),
-        ))
+        """Six jobs, six specs. The names and the wording are the domain's."""
+        handlers = {
+            "get": self._get_record,
+            "search": self._search_policy,
+            "ask": self._ask_user_placeholder,
+            "act": self._update_status,
+            "report": self._report_outcome_placeholder,
+            "check": self._check_operation,
+        }
+        for role in TOOL_ROLES:
+            spec = self.domain.tool_specs[role]
+            self.add(ToolSpec(
+                name=self.domain.tool_names[role],
+                description=spec["description"],
+                input_schema=spec["input_schema"],
+                handler=handlers[role],
+                side_effect=(role == "act"),
+                trim=TrimPolicy(**spec.get("trim", {})),
+            ))
 
     # -- handlers --------------------------------------------------------
-    def _get_ticket(self, args: dict) -> ToolResult:
-        ticket = self.store.get_ticket(args["ticket_id"])
-        if ticket is None:
+    def _get_record(self, args: dict) -> ToolResult:
+        record_id = args[self.domain.id_field]
+        record = self.store.get_record(record_id)
+        if record is None:
             return ToolResult(False, error_class=ErrorClass.NOT_FOUND,
-                              rule_id="RULE-TICKET-EXISTS",
-                              message=f"工单 {args['ticket_id']} 不存在")
-        return ToolResult(True, data=ticket)
+                              rule_id=self.domain.not_found_rule,
+                              message=self.domain.not_found(record_id))
+        return ToolResult(True, data=record)
 
     def _search_policy(self, args: dict) -> ToolResult:
         limit = int(args.get("limit", 5))
@@ -248,7 +188,8 @@ class ToolRegistry:
 
     def _update_status(self, args: dict) -> ToolResult:
         req = WriteRequest(operation_id=args["operation_id"], run_id=self.run_id,
-                           ticket_id=args["ticket_id"], target_status=args["target_status"],
+                           entity_id=args[self.domain.id_field],
+                           target_status=args["target_status"],
                            expected_version=int(args["expected_version"]),
                            actor_id=args["actor_id"],
                            justification=str(args.get("justification") or ""))

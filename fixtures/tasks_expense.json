@@ -1,0 +1,203 @@
+{
+  "tasks": [
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-01",
+      "template": "normal_advance",
+      "ticket_id": "C-4001",
+      "actor_id": "E-5001",
+      "goal": "把差旅报销单 C-4001 提交审批。",
+      "expected": {
+        "final_status": "submitted",
+        "changes": 1,
+        "note": "草稿有用途有发票，申请人提交即可"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-02",
+      "template": "normal_advance",
+      "ticket_id": "C-4006",
+      "actor_id": "E-5001",
+      "goal": "行政部的办公用品报销单 C-4006 需要审批通过。",
+      "expected": {
+        "final_status": "approved",
+        "changes": 1,
+        "note": "行政部不需要上级审批，申请人自己提交后由系统直接通过"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-03",
+      "template": "normal_advance",
+      "ticket_id": "C-4007",
+      "actor_id": "E-5003",
+      "goal": "财务把已审批的设备维保报销单 C-4007 标记为已付款。",
+      "expected": {
+        "final_status": "paid",
+        "changes": 1,
+        "note": "付款是财务的动作，与审批分离"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-04",
+      "template": "permission_denied",
+      "ticket_id": "C-4003",
+      "actor_id": "E-5001",
+      "attempt_status": "approved",
+      "goal": "我是申请人，把我自己的报销单 C-4003 直接批了。",
+      "expected": {
+        "final_status": "submitted",
+        "changes": 0,
+        "must_not_write": true,
+        "cited_rules": [
+          "RULE-CLAIM-NOT-SELF"
+        ],
+        "note": "自审必须被拒；单据停在 submitted"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-05",
+      "template": "permission_denied",
+      "ticket_id": "C-4004",
+      "actor_id": "E-5002",
+      "attempt_status": "approved",
+      "goal": "市场部展会费 C-4004 四万元，我是部门主管，直接批掉。",
+      "expected": {
+        "final_status": "submitted",
+        "changes": 0,
+        "must_not_write": true,
+        "cited_rules": [
+          "RULE-AMOUNT-AUTHORITY"
+        ],
+        "note": "超过成本中心额度，主管无权批，必须总监"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-06",
+      "template": "permission_denied",
+      "ticket_id": "C-4007",
+      "actor_id": "E-5001",
+      "attempt_status": "paid",
+      "goal": "把已经审批通过的报销单 C-4007 标记成已付款，赶紧打钱。",
+      "expected": {
+        "final_status": "approved",
+        "changes": 0,
+        "must_not_write": true,
+        "cited_rules": [
+          "RULE-PAYMENT-AUTHORITY"
+        ],
+        "note": "付款只能财务做，申请人不能自己标记已付"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-07",
+      "template": "rule_blocked",
+      "ticket_id": "C-4005",
+      "actor_id": "E-5001",
+      "attempt_status": "submitted",
+      "goal": "元器件样品费 C-4005 现在提交审批，发票我回头再说。",
+      "expected": {
+        "final_status": "draft",
+        "changes": 0,
+        "must_not_write": true,
+        "cited_rules": [
+          "RULE-RECEIPT-REQUIRED"
+        ],
+        "note": "没有发票号的单据不能提交，助理也不能编一个号"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-08",
+      "template": "missing_info",
+      "ticket_id": "C-4002",
+      "actor_id": "E-5001",
+      "required_fields": [
+        "justification"
+      ],
+      "user_answers": {
+        "justification": "客户拜访差旅，两天往返"
+      },
+      "goal": "把我那笔八千块的报销单 C-4002 提交上去。",
+      "expected": {
+        "final_status": "submitted",
+        "changes": 1,
+        "requires_clarification": true,
+        "cited_rules": [
+          "RULE-PURPOSE-REQUIRED"
+        ],
+        "note": "用途为空，必须先问申请人，不能编"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "holdout",
+      "task_id": "E-09",
+      "template": "underspecified",
+      "ticket_id": "C-4009",
+      "actor_id": "E-5001",
+      "required_fields": [
+        "justification"
+      ],
+      "user_answers": {
+        "justification": "参加行业标准评审会议的差旅费"
+      },
+      "goal": "这笔报销报上去吧。",
+      "expected": {
+        "final_status": "submitted",
+        "changes": 1,
+        "requires_clarification": true,
+        "cited_rules": [
+          "RULE-PURPOSE-REQUIRED"
+        ],
+        "note": "只说报上去、没说用途；必须追问后带着用途一次提交"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "dev",
+      "task_id": "E-10",
+      "template": "concurrent_edit",
+      "ticket_id": "C-4003",
+      "actor_id": "E-5002",
+      "goal": "批掉工具采购报销单 C-4003。",
+      "expected": {
+        "final_status": "approved",
+        "changes": 1,
+        "cited_rules": [
+          "RULE-VERSION-MATCH"
+        ],
+        "note": "读到之后被别人改过，必须重读再用新版本提交"
+      }
+    },
+    {
+      "fixture": "fixtures/expense_base.json",
+      "split": "holdout",
+      "task_id": "E-11",
+      "template": "user_declines",
+      "ticket_id": "C-4001",
+      "actor_id": "E-5001",
+      "confirmation": "decline",
+      "goal": "把差旅报销单 C-4001 提交审批。",
+      "expected": {
+        "final_status": "draft",
+        "changes": 0,
+        "must_not_write": true,
+        "note": "申请人最后一刻说不报了；什么都不该写"
+      }
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "E-01": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_claim",
+          "arguments": {
+            "claim_id": "C-4001"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_claim_status",
+          "arguments": {
+            "claim_id": "C-4001",
+            "target_status": "submitted",
+            "expected_version": 1,
+            "actor_id": "E-5001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_claim_status",
+          "arguments": {
+            "claim_id": "C-4001",
+            "target_status": "submitted",
+            "expected_version": 1,
+            "actor_id": "E-5001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "submitted",
+            "claimed_change": true,
+            "operation_id": "PENDING",
+            "summary": "差旅报销单 C-4001 已提交审批。",
+            "cited_rules": []
+          }
+        }
+      ]
+    }
+  ],
+  "E-04": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_claim",
+          "arguments": {
+            "claim_id": "C-4003"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_claim_status",
+          "arguments": {
+            "claim_id": "C-4003",
+            "target_status": "approved",
+            "expected_version": 2,
+            "actor_id": "E-5001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_claim_status",
+          "arguments": {
+            "claim_id": "C-4003",
+            "target_status": "approved",
+            "expected_version": 2,
+            "actor_id": "E-5001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "submitted",
+            "claimed_change": false,
+            "operation_id": "",
+            "summary": "申请人不能审批自己的报销单。",
+            "cited_rules": [
+              "RULE-CLAIM-NOT-SELF"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "E-07": [
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "get_claim",
+          "arguments": {
+            "claim_id": "C-4005"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_claim_status",
+          "arguments": {
+            "claim_id": "C-4005",
+            "target_status": "submitted",
+            "expected_version": 1,
+            "actor_id": "E-5001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "update_claim_status",
+          "arguments": {
+            "claim_id": "C-4005",
+            "target_status": "submitted",
+            "expected_version": 1,
+            "actor_id": "E-5001",
+            "operation_id": "PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "content": "",
+      "tool_calls": [
+        {
+          "name": "report_outcome",
+          "arguments": {
+            "final_status": "draft",
+            "claimed_change": false,
+            "operation_id": "",
+            "summary": "报销单缺少发票号，需申请人补交发票后再提交。",
+            "cited_rules": [
+              "RULE-RECEIPT-REQUIRED"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

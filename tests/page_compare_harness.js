@@ -14,11 +14,11 @@ const cmpPayload = {
   same_task: true,
   runs: [
     { run_id: 'run_a', task_id: 'M3-16', group: 'A', status: 'completed', passed: true, reasons: [],
-      claim_verdict: 'consistent', ticket_status: 'provisioning', change_count: 1,
+      claim_verdict: 'consistent', record_status: 'provisioning', change_count: 1,
       llm_calls: 7, tool_calls: 8, tokens: 17216, checked_operation: true, recovered: false,
       answer: 'A 组回答' },
     { run_id: 'run_b', task_id: 'M3-16', group: 'D', status: 'completed', passed: true, reasons: [],
-      claim_verdict: 'consistent', ticket_status: 'provisioning', change_count: 1,
+      claim_verdict: 'consistent', record_status: 'provisioning', change_count: 1,
       llm_calls: 6, tool_calls: 7, tokens: 15599, checked_operation: false, recovered: true,
       answer: 'D 组回答' },
   ],
@@ -27,7 +27,7 @@ const cmpPayload = {
 const runDetail = (id) => ({
   run_id: id, task_id: 'M3-16', template: 'fault_commit_timeout', group: id === 'run_a' ? 'A' : 'D',
   status: 'completed', goal: 'goal', steps: [{ step_index: 0, kind: 'tool', name: 'get_ticket', payload: {} }],
-  grade: { passed: true, reasons: [] }, ticket: { status: 'provisioning' }, changes: [], answer: 'x',
+  grade: { passed: true, reasons: [] }, record: { status: 'provisioning' }, changes: [], answer: 'x',
 });
 const calls = [];
 global.fetch = (url) => {

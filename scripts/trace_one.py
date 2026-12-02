@@ -53,7 +53,7 @@ def main() -> int:
         print('  -', r)
     print()
     print('=== DB ===')
-    print(json.dumps(store.snapshot_state(), ensure_ascii=False))
+    print(json.dumps(store.snapshot_state(task.ticket_id), ensure_ascii=False))
     print('changes:', json.dumps(store.list_changes(task.ticket_id), ensure_ascii=False, default=str))
     store.close()
     return 0

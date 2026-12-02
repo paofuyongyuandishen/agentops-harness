@@ -101,7 +101,7 @@ def main() -> int:
         "status": snap.get("status"),
         "answer": snap.get("answer"),
         "pending": (snap.get("pending") or {}).get("kind"),
-        "ticket": (state.get("ticket") or {}).get("status"),
+        "ticket": (state.get("record") or {}).get("status"),
         "changes": len(state.get("changes") or []),
         "states": [s.get("name") for s in (snap.get("steps") or []) if s.get("kind") == "state"],
         # Tool names, not just a count: the point of the recovery mechanism is which round

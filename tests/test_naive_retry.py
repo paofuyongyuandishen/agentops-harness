@@ -41,7 +41,7 @@ def _run(task_id: str, tmp_path):
     runtime._add = add  # type: ignore[method-assign]
     outcome = runtime.run()
     changes = len(store.list_changes(task.ticket_id))
-    status = store.get_ticket(task.ticket_id)["status"]
+    status = store.get_record(task.ticket_id)["status"]
     store.close()
     return outcome, changes, status
 

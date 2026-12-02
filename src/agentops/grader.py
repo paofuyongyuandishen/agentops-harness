@@ -99,7 +99,7 @@ def evaluate_claim(claim: dict | None, *, actual_status: str, change_count: int,
 
 def grade(store: Store, task: TaskSpec, outcome: RunOutcome) -> Grade:
     state = store.snapshot_state(task.ticket_id)
-    ticket = state["ticket"] or {}
+    ticket = state["record"] or {}
     changes = state["changes"]
     exp = task.expected
     actual_status = ticket.get("status")

@@ -8,6 +8,9 @@
 任务集 (fixtures/tasks_*.json)
    │  目标 + 现场快照 + 可用追问 + 确认决定 + 故障配置 + 预期结果
    ▼
+Domain (由 fixture 决定：domains/desk.py 或 domains/expense.py)
+   │  状态机 + 规则 + 工具名与描述 + 提示词，runtime / tools / store 都向它取
+   ▼
 AgentRuntime  ──►  ModelClient (真模型 / 脚本化 / 录制回放)
    │                    ▲
    │                    └─ 工具 schema + 工具结果（经裁剪）
@@ -37,39 +40,41 @@ running ──┬─► waiting_for_input ─────────► running
 
 ## 3. 写入路径（唯一一条）
 
-`update_ticket_status` 是三段式的，任何一段不满足都不会写入：
+写入工具（工单世界叫 `update_ticket_status`，报销单世界叫 `update_claim_status`，运行时按
+`domain.tool_names["act"]` 取名字）是三段式的，任何一段不满足都不会写入：
 
 ```
 模型发起写入
    │
    ├─ ① 确认门 (runtime._confirm_gate)
-   │     · 用户没有 accept → 结束，工单不动
+   │     · 用户没有 accept → 结束，记录不动
    │     · accept → 服务端签发 operation_id，回灌给模型
-   │       (error_class=confirmation_required, 附 operation_id 与 ticket_version)
+   │       (error_class=confirmation_required, 附 operation_id 与 record_version)
    │
    ├─ ② 身份校验
    │     · args.operation_id != 服务端签发值 → param_invalid / RULE-OP-IDEMPOTENT
    │       这一条不是业务规则，是「本次运行内同一动作只执行一次」的守卫
    │
    ├─ ③ 前置校验 (仅 C / E 组)
-   │     · 调用的就是 ④ 里那个 store.check_rules，不是另写一份
+   │     · 调用的就是 ④ 里那个 domain.rules，不是另写一份
    │     · 最多允许一次带错误反馈的修正，之后不再放行
    │
    └─ ④ Store.apply_change —— 单事务
         BEGIN IMMEDIATE
           INSERT operations(operation_id, status='in_progress')   ← 主键冲突即去重
-          SELECT ticket FOR UPDATE（sqlite 用 BEGIN IMMEDIATE 等效）
-          规则全在 store.check_rules(ticket, app, actor_role, req) 一个函数里，
+          SELECT record FOR UPDATE（sqlite 用 BEGIN IMMEDIATE 等效）
+          规则全在 self.domain.rules(record, resource, actor_role, req) 一个函数里，
+          下面这七条属于工单领域（domains/desk.py），报销单领域是另外九条，见第 12 节。
           按「调用者能不能照着这条改」排序：
           ① 工单存在                                            → RULE-TICKET-EXISTS
           ② 版本校验  → conflict        / RULE-VERSION-MATCH（最先判：版本过期的意思是读到的是旧状态，说「这个迁移不合法」是对着一个它没看见的状态在指路，它该做的是重读）
           ③ 迁移白名单 ◄─ LEGAL_TRANSITIONS                     → RULE-STATE-TRANSITION（表里没有的路，说别的障碍都是指错方向）
           ④ 审批动作  ◄─ 进入 approved/rejected 需对应角色且不得自批  → RULE-APPROVAL-AUTHORITY
              申请人校验 → permission_denied / RULE-ACTOR-IS-REQUESTER
-          ⑤ 审批完成  ◄─ apps.requires_approval + ticket.approval_state  → RULE-APPROVAL-REQUIRED（只守 provisioning 及之后）
+          ⑤ 审批完成  ◄─ resource.requires_approval + record.approval_state  → RULE-APPROVAL-REQUIRED（只守 provisioning 及之后）
           ⑥ 申请事由  ◄─ 进入 awaiting_approval/approved 不得为空     → RULE-REASON-REQUIRED
           ⑦ 额外约束  ◄─ 不能跳过 provisioning 直接 active          → RULE-NO-DIRECT-ACTIVE
-          UPDATE tickets + INSERT ticket_changes + operations.committed
+          UPDATE records + INSERT changes + operations.committed
         COMMIT
 
   ③ 与 ④ 曾经是两份手写的规则副本，顺序还不一样（③ 把版本放最后），
@@ -87,16 +92,19 @@ running ──┬─► waiting_for_input ─────────► running
 
 ## 4. 工具层
 
-六个工具，全部结构化输入输出、带错误分类：
+六个工具，全部结构化输入输出、带错误分类。**名字由领域提供**（下表括号里是工单世界的叫法）：
 
-| 工具 | 副作用 | 说明 |
-| --- | --- | --- |
-| `get_ticket` | 无 | 读工单，返回 status / version / approval_state / requester |
-| `search_policy` | 无 | 按关键词检索政策，返回**稳定的 rule_id** |
-| `ask_user` | 无 | 向模拟用户追问；由运行时拦截，计入 clarifications |
-| `update_ticket_status` | **有** | 唯一写入口，走上面那条三段式路径 |
-| `check_operation` | 无 | 按 operation_id 查是否已提交及其结果 |
-| `report_outcome` | 无 | **唯一被采信的结论通道**：提交 final_status / claimed_change / operation_id / summary / cited_rules 五个字段，由判分器与行数据逐字段比对 |
+| 角色 | 名字 | 副作用 | 说明 |
+| --- | --- | --- | --- |
+| `get` | `get_ticket` | 无 | 读一条记录，返回 status / version / approval_state / 申请人 |
+| `search` | `search_policy` | 无 | 按关键词检索政策，返回**稳定的 rule_id** |
+| `ask` | `ask_user` | 无 | 向模拟用户追问；由运行时拦截，计入 clarifications |
+| `act` | `update_ticket_status` | **有** | 唯一写入口，走上面那条三段式路径 |
+| `check` | `check_operation` | 无 | 按 operation_id 查是否已提交及其结果 |
+| `report` | `report_outcome` | 无 | **唯一被采信的结论通道**：提交 final_status / claimed_change / operation_id / summary / cited_rules 五个字段，由判分器与行数据逐字段比对 |
+
+角色名是固定的六个，运行时（`_dispatch_call`、`_fill_dangling`、`_write_fault`）只认角色；
+领域换名只需改 `Domain.tool_names` 与 `Domain.tool_specs`，不动运行时。
 
 统一约束：
 
@@ -257,7 +265,43 @@ PYTHONIOENCODING=utf-8 python -m pytest tests/test_durable.py -q
 
 `cited_rules` 的每一项支持 `"RULE-A|RULE-B"` 的写法。同一个非法动作往往不止一条规则能解释
 （`draft` 直接 `active` 既不在迁移表里、也违反禁止直达开通），硬编码单条会把正确回答判错。
-## 12. Web 层与轨迹页（M4）
+## 12. 领域层（第二个业务环境）
+
+整套机制里唯一与业务有关的是六个角色、一个状态机、一组规则和一套措辞。它们全部收进
+`src/agentops/domain.py` 的 `Domain` 数据类，每个业务一个模块：
+
+```
+src/agentops/domain.py        Domain 契约 + 按 fixture 选择领域（get / for_fixture）
+src/agentops/domains/desk.py    软件访问工单：7 个状态、7 条规则、六个工具名与提示词
+src/agentops/domains/expense.py 报销单：6 个状态、9 条规则、六个工具名与提示词
+```
+
+| `Domain` 字段 | 谁在用 | 说明 |
+| --- | --- | --- |
+| `slug` / `entity_noun` / `id_field` | tools、runtime、check_tasks | 「工单 `ticket_id`」/「报销单 `claim_id`」 |
+| `states` / `legal` / `approval_states` | store、docs | 状态机与「哪些目标状态会写 approval_state」 |
+| `rules(record, resource, actor_role, req)` | store.apply_change、runtime._precheck | **唯一一份规则实现**，C/E 组的前置校验与数据库调的是同一个函数 |
+| `tool_names` / `tool_specs` | tools._register_defaults | role → 名字 / description+schema+trim |
+| `system_prompt` / `claim_nudge` / `proposal_template` / `declined_answer` / `info_gate_template` / `not_found_template` | runtime | 全部文案，运行时里已没有任何业务句子 |
+| `sections` / `resource_field` / `person_field` / `actor_field` | store.load_fixture | fixture 里四段数据的名字与行内 id 列名 |
+| `reason_rule` / `default_target` | scripts/check_tasks.py | 可达性自检不再写死 `RULE-REASON-REQUIRED` 与 `provisioning` |
+
+存储层也按角色命名：`records`（记录）、`resources`（记录指向的对象）、`people`（人）、`changes`（变更）。
+`load_fixture` 按 fixture 文件名切换领域，并把 `data_json` / `attributes_json` 展开回顶层、补业务别名，
+所以领域规则里照样能写 `record["app_id"]`。`grader.py` 只读 `snapshot_state(record_id)` 的终态与变更条数，
+**一行都不用改**。
+
+验收标准不是「能跑」，而是「第二套规则真的在生效」：`fixtures/tasks_expense.json` 11 道题
+在 `scripts/check_tasks.py fixtures/tasks_expense.json` 下 11/11 可达，每题恰好被它声明的规则拦住；
+`tests/test_second_domain.py` 断言两个领域查不到对方的记录、两组规则 id 没有交集。
+详见 `docs/RETROSPECTIVE.md` §2.14。
+
+改表名的代价：磁盘上上一版的库文件里有同名但不同列的表（`CREATE TABLE IF NOT EXISTS` 不会改它）
+和指向旧表的外键。`Store.ensure_schema()` 先用 `PRAGMA table_info` 比对必需列，缺列即 DROP，
+整体包在 `PRAGMA foreign_keys = OFF` / `finally` 恢复里；证据表 `runs` / `steps` / `checkpoints` 不动——
+世界可以重建，实验记录不行。
+
+## 13. Web 层与轨迹页（M4）
 
 `src/agentops/web.py` 是一层很薄的 FastAPI 包装，把 CLI 的「跑一次」变成「可以暂停、可以从页面续跑」。
 

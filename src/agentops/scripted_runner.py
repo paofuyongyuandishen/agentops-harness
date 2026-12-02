@@ -102,12 +102,13 @@ def run_scripted_set(tasks_path, scripts_path, group="A", db_path=None, out_dir=
         row.pop("duration_ms", None)   # wall clock is not reproducible; nothing grades on it
         row["template"] = task.template
         state = store.snapshot_state(task.ticket_id)
-        row["final_status"] = (state["ticket"] or {}).get("status")
+        row["final_status"] = (state["record"] or {}).get("status")
         row["change_count"] = len(state["changes"])
         row["expected_changes"] = task.expected.changes
         row["requires_clarification"] = task.expected.requires_clarification
+        act_tool = store.domain.tool_names["act"]
         row["rejected_writes"] = sum(1 for s in outcome.steps
-                                     if s.kind == "tool" and s.name == "update_ticket_status"
+                                     if s.kind == "tool" and s.name == act_tool
                                      and s.error_class)
         row["answer"] = (outcome.answer or "")[:200]
         row["trace"] = [{"kind": s.kind, "name": s.name, "error": s.error_class,

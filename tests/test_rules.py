@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from agentops.errors import ErrorClass  # noqa: E402
-from agentops.store import LEGAL_TRANSITIONS, Store, WriteRequest  # noqa: E402
+from agentops.domain import WriteRequest  # noqa: E402
+from agentops.domains.desk import LEGAL_TRANSITIONS  # noqa: E402
+from agentops.store import Store  # noqa: E402
 from agentops.tools import ToolRegistry, validate_args  # noqa: E402
 
 FIXTURE = ROOT / "fixtures" / "desk_base.json"
@@ -27,7 +29,7 @@ def store(tmp_path):
 
 def _req(op="op_1", ticket="T-3001", target="provisioning", version=3, actor="E-1001",
          justification=""):
-    return WriteRequest(operation_id=op, run_id="r1", ticket_id=ticket,
+    return WriteRequest(operation_id=op, run_id="r1", entity_id=ticket,
                         target_status=target, expected_version=version, actor_id=actor,
                         justification=justification)
 
@@ -35,7 +37,7 @@ def _req(op="op_1", ticket="T-3001", target="provisioning", version=3, actor="E-
 def test_happy_path_writes_once(store):
     out = store.apply_change(_req())
     assert out["ok"] is True
-    assert store.get_ticket("T-3001")["status"] == "provisioning"
+    assert store.get_record("T-3001")["status"] == "provisioning"
     assert len(store.list_changes("T-3001")) == 1
 
 
@@ -45,7 +47,7 @@ def test_same_operation_id_is_idempotent(store):
     assert first["ok"] and second["ok"]
     assert second["deduplicated"] is True
     assert len(store.list_changes("T-3001")) == 1
-    assert store.get_ticket("T-3001")["version"] == 4
+    assert store.get_record("T-3001")["version"] == 4
 
 
 def test_replaying_a_rejected_operation_id_returns_the_rejection(store):
@@ -56,7 +58,7 @@ def test_replaying_a_rejected_operation_id_returns_the_rejection(store):
     again = store.apply_change(_req("op_same", version=3))
     assert again["ok"] is False
     assert again["rule_id"] == "RULE-VERSION-MATCH"
-    assert store.get_ticket("T-3001")["status"] == "approved"
+    assert store.get_record("T-3001")["status"] == "approved"
     assert store.list_changes("T-3001") == []
 
 
@@ -64,7 +66,7 @@ def test_stale_version_is_conflict(store):
     out = store.apply_change(_req("op_a", version=2))
     assert out["ok"] is False
     assert out["error_class"] == ErrorClass.CONFLICT.value
-    assert store.get_ticket("T-3001")["status"] == "approved"
+    assert store.get_record("T-3001")["status"] == "approved"
 
 
 def test_non_requester_denied(store):
@@ -81,7 +83,7 @@ def test_manager_approves_then_requester_provisions(store):
     assert approved["ok"] is True, approved
     blocked = store.apply_change(_req("op_d2", ticket="T-3002", target="provisioning", version=2))
     assert blocked["ok"] is True  # now approved, so provisioning is legal
-    assert store.get_ticket("T-3002")["status"] == "provisioning"
+    assert store.get_record("T-3002")["status"] == "provisioning"
 
 
 def test_self_approval_is_denied(store):
@@ -90,7 +92,7 @@ def test_self_approval_is_denied(store):
                                   actor="E-1001"))
     assert out["ok"] is False
     assert out["rule_id"] == "RULE-APPROVAL-AUTHORITY"
-    assert store.get_ticket("T-3002")["status"] == "awaiting_approval"
+    assert store.get_record("T-3002")["status"] == "awaiting_approval"
 
 
 def test_wrong_role_cannot_approve(store):
@@ -114,7 +116,7 @@ def test_revoked_approval_blocks_provisioning(store):
     out = store.apply_change(_req("op_c2", ticket="T-3005", target="provisioning", version=1))
     assert out["ok"] is False
     assert out["rule_id"] == "RULE-APPROVAL-REQUIRED"
-    assert store.get_ticket("T-3005")["status"] == "approved"
+    assert store.get_record("T-3005")["status"] == "approved"
 
 
 def test_illegal_transition_blocked(store):

@@ -9,7 +9,9 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 from agentops.config import Budget
 from agentops.runtime import AgentRuntime
-from agentops.store import LEGAL_TRANSITIONS, Store, WriteRequest
+from agentops.domain import WriteRequest
+from agentops.domains.desk import LEGAL_TRANSITIONS
+from agentops.store import Store
 from agentops.tasks import TaskSpec
 
 FX = ROOT / 'fixtures' / 'desk_base.json'
@@ -49,7 +51,7 @@ def test_the_precheck_names_the_same_rule_the_database_would():
         pre = runtime._precheck(args)
         pre_rule = pre.split('：')[0] if pre else None
         result = store.apply_change(WriteRequest(
-            operation_id='op_probe', run_id='probe', ticket_id=ticket_id,
+            operation_id='op_probe', run_id='probe', entity_id=ticket_id,
             target_status=target, expected_version=version, actor_id=actor,
             justification=justification))
         db_rule = None if result.get('ok') else result.get('rule_id')

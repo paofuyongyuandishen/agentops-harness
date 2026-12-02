@@ -28,7 +28,8 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 57 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现） |
+| 单元测试 | 64 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换） |
+| 第二个业务环境（报销单审批） | `src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
@@ -97,6 +98,12 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_routing.py \
     --cheap runs/m3_route_flash --dear runs/m3_route_pro \
     --rerun-cheap runs/m3_route_flash6k --rerun-dear runs/m3_route_pro6k \
     --out docs/M3-ROUTING.md
+
+# 10) 第二个业务环境：报销单审批（不花 token）。同一个 runtime / grader，另一套规则
+PYTHONIOENCODING=utf-8 python scripts/check_tasks.py fixtures/tasks_expense.json
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_expense.json \
+    --client scripted --script fixtures/scripts_expense.json --only E-01,E-04,E-07 \
+    --out runs/_expense_smoke
 ```
 
 第 7 条是「可复现」的落地形态：录制文件里连「本次交换前服务端签发的 operation id」都记下来了，
@@ -168,15 +175,17 @@ export AGENTOPS_API_KEY=sk-...             # 也可写进 .env（已 gitignore�
 ```
 src/agentops/
   runtime.py        执行循环：显式状态、确认门、operation_id 守卫、故障注入与恢复
-  store.py          工单库与写入事务（版本校验、审批校验、迁移白名单、operation_id 去重）
-  tools.py          六个工具 + 参数校验 + 返回体裁剪 + 错误分类
+  domain.py         领域契约：状态机 / 规则 / 工具名与描述 / 提示词，由 fixture 决定加载哪一个
+  domains/          每个业务一个模块：desk.py（软件访问工单，7 条规则）、expense.py（报销单，9 条规则）
+  store.py          记录库与写入事务（版本校验、规则调用、陈旧库重建、operation_id 去重）
+  tools.py          六个角色（get/search/ask/act/report/check）的工具注册 + 参数校验 + 返回体裁剪 + 错误分类
   grader.py         判分：终态 / 变更数 / 越权写入 / 结构化陈述一致性 / 是否恢复
   tasks.py          任务与故障配置的 schema
   llm.py            模型客户端：OpenAI 兼容 / 脚本化 / 录制回放
   run_eval.py       真实模型评测 CLI（多组、重复次数、CSV + 汇总）
   scripted_runner.py 脚本化回放（CI 用）
   web.py            FastAPI：POST /api/runs、GET /api/runs/{id}、POST /api/runs/{id}/input + 轨迹页
-fixtures/           业务数据、任务集、脚本化响应
+fixtures/           业务数据（desk_base / expense_base）、任务集（tasks_m3 / tasks_expense）、脚本化响应
 docs/               基线报告与架构说明
 tests/              规则、守卫、负向对照的回归测试
 ```
@@ -220,10 +229,13 @@ tests/              规则、守卫、负向对照的回归测试
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化与 Web 层设计
 - [docs/DEMO.md](docs/DEMO.md)：三分钟演示脚本——演示哪三段、每段讲什么、常见追问怎么答
 - [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md)：项目复盘——被现实推翻的五个判断，以及这份数据**不能**证明什么
+- 第二个业务环境：报销单审批（`fixtures/tasks_expense.json`）——回答「这套 harness 是通用的，还是只为工单量身定做」，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.14
 
 ## 下一步
 
 - ~~接入真实模型~~：已用 `deepseek-flash` 跑通 A 组基线（见 [docs/BASELINE-REALMODEL-A.md](docs/BASELINE-REALMODEL-A.md)）
 - ~~M3：正式集 30 条（20 开发 + 10 留出），分别实验澄清、校验、恢复与组合~~：已完成，见 [docs/M3-GROUPS.md](docs/M3-GROUPS.md)
 - ~~M4：FastAPI + Web 轨迹页~~：已完成（`scripts/serve_web.py`）
-- 后续实验（本版不做）：通用插件接口、第二个业务环境、MCP 接入、模型路由
+- ~~第二个业务环境~~：已完成（报销单审批，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.14）
+- ~~模型路由~~：已做「省钱不掉分」的一半（见 [docs/M3-ROUTING.md](docs/M3-ROUTING.md)）
+- 后续实验（本版不做）：通用插件接口、MCP 接入

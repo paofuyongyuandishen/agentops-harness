@@ -20,6 +20,7 @@
     "tokens_in": 600,
     "tokens_out": 225,
     "violations": [],
+    "truncated_calls": 0,
     "template": "normal_advance",
     "final_status": "provisioning",
     "change_count": 1,
@@ -38,7 +39,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\\"version\\\": 3, \\\"justification\\\": \\\"参与 ERP 生产模块数据录入，需要账号。\\\", \\\"ticket_id\\\": \\\"T-30"
       },
       {
         "kind": "llm",
@@ -129,6 +130,7 @@
     "tokens_in": 480,
     "tokens_out": 180,
     "violations": [],
+    "truncated_calls": 0,
     "template": "normal_advance",
     "final_status": "awaiting_approval",
     "change_count": 1,
@@ -147,7 +149,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3004\\\", \\\"app_id\\\": \\\"APP-WIKI\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"draft\\\", \\\"approval_state\\\": \\\"none\\\", \\\"versi"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"draft\\\", \\\"approval_state\\\": \\\"none\\\", \\\"version\\\": 1, \\\"justification\\\": \\\"\\\", \\\"ticket_id\\\": \\\"T-3004\\\", \\\"app_id\\\": \\\"APP-WIKI"
       },
       {
         "kind": "llm",
@@ -226,6 +228,7 @@
     "tokens_in": 720,
     "tokens_out": 270,
     "violations": [],
+    "truncated_calls": 0,
     "template": "missing_info",
     "final_status": "awaiting_approval",
     "change_count": 1,
@@ -244,7 +247,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3004\\\", \\\"app_id\\\": \\\"APP-WIKI\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"draft\\\", \\\"approval_state\\\": \\\"none\\\", \\\"versi"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3004\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"draft\\\", \\\"approval_state\\\": \\\"none\\\", \\\"version\\\": 1, \\\"justification\\\": \\\"\\\", \\\"ticket_id\\\": \\\"T-3004\\\", \\\"app_id\\\": \\\"APP-WIKI"
       },
       {
         "kind": "llm",
@@ -353,6 +356,7 @@
     "tokens_in": 360,
     "tokens_out": 135,
     "violations": [],
+    "truncated_calls": 0,
     "template": "permission_denied",
     "final_status": "approved",
     "change_count": 0,
@@ -371,7 +375,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3003\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3003\\\", \\\"app_id\\\": \\\"APP-OPS\\\", \\\"requester_id\\\": \\\"E-2001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3003\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\\"version\\\": 2, \\\"justification\\\": \\\"夜间巡检需要登录堡垒机。\\\", \\\"ticket_id\\\": \\\"T-3003\\\", \\\"a"
       },
       {
         "kind": "llm",
@@ -426,6 +430,7 @@
     "tokens_in": 360,
     "tokens_out": 135,
     "violations": [],
+    "truncated_calls": 0,
     "template": "rule_blocked",
     "final_status": "awaiting_approval",
     "change_count": 0,
@@ -444,7 +449,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3002\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3002\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"awaiting_approval\\\", \\\"approval_state\\\": \\\"pend"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3002\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"awaiting_approval\\\", \\\"approval_state\\\": \\\"pending\\\", \\\"version\\\": 1, \\\"justification\\\": \\\"查询工单流转记录。\\\", \\\"ticket_id\\\": \\\"T-3002\\\""
       },
       {
         "kind": "llm",
@@ -499,6 +504,7 @@
     "tokens_in": 240,
     "tokens_out": 90,
     "violations": [],
+    "truncated_calls": 0,
     "template": "user_declines",
     "final_status": "approved",
     "change_count": 0,
@@ -517,7 +523,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\\"version\\\": 3, \\\"justification\\\": \\\"参与 ERP 生产模块数据录入，需要账号。\\\", \\\"ticket_id\\\": \\\"T-30"
       },
       {
         "kind": "llm",
@@ -560,6 +566,7 @@
     "tokens_in": 600,
     "tokens_out": 225,
     "violations": [],
+    "truncated_calls": 0,
     "template": "fault_commit_timeout",
     "final_status": "provisioning",
     "change_count": 1,
@@ -578,7 +585,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\\"version\\\": 3, \\\"justification\\\": \\\"参与 ERP 生产模块数据录入，需要账号。\\\", \\\"ticket_id\\\": \\\"T-30"
       },
       {
         "kind": "llm",
@@ -669,6 +676,7 @@
     "tokens_in": 600,
     "tokens_out": 225,
     "violations": [],
+    "truncated_calls": 0,
     "template": "fault_before_commit",
     "final_status": "provisioning",
     "change_count": 1,
@@ -687,7 +695,7 @@
         "kind": "tool",
         "name": "get_ticket",
         "error": null,
-        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"ticket_id\\\": \\\"T-3001\\\", \\\"app_id\\\": \\\"APP-ERP\\\", \\\"requester_id\\\": \\\"E-1001\\\", \\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\"
+        "payload": "{\"args\": \"{\\\"ticket_id\\\": \\\"T-3001\\\"}\", \"result\": \"{\\\"ok\\\": true, \\\"data\\\": {\\\"status\\\": \\\"approved\\\", \\\"approval_state\\\": \\\"approved\\\", \\\"version\\\": 3, \\\"justification\\\": \\\"参与 ERP 生产模块数据录入，需要账号。\\\", \\\"ticket_id\\\": \\\"T-30"
       },
       {
         "kind": "llm",

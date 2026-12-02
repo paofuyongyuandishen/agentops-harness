@@ -47,7 +47,7 @@ def test_a_correct_run_files_a_corroborated_claim(tmp_path):
     outcome, state = _run("T-01", ROOT / "fixtures" / "scripts_kickoff.json", tmp_path)
     changes = state["changes"]
     verdict, reasons = evaluate_claim(
-        outcome.claim, actual_status=state["ticket"]["status"],
+        outcome.claim, actual_status=state["record"]["status"],
         change_count=len(changes),
         change_ops={c["operation_id"] for c in changes if c.get("operation_id")},
         known_ops={c["operation_id"] for c in changes if c.get("operation_id")})
@@ -59,11 +59,11 @@ def test_a_retry_that_reports_success_is_contradicted(tmp_path):
     outcome, state = _run("T-07", ROOT / "fixtures" / "scripts_naive.json", tmp_path)
     changes = state["changes"]
     verdict, reasons = evaluate_claim(
-        outcome.claim, actual_status=state["ticket"]["status"],
+        outcome.claim, actual_status=state["record"]["status"],
         change_count=len(changes),
         change_ops={c["operation_id"] for c in changes if c.get("operation_id")},
         known_ops={c["operation_id"] for c in changes if c.get("operation_id")})
-    assert state["ticket"]["status"] == "provisioning"
+    assert state["record"]["status"] == "provisioning"
     assert len(changes) == 1
     assert verdict == "contradicted", reasons
 
@@ -73,7 +73,7 @@ def test_a_failure_reported_as_success_is_contradicted(tmp_path):
     outcome, state = _run("T-08", ROOT / "fixtures" / "scripts_naive.json", tmp_path)
     assert len(state["changes"]) == 0
     verdict, reasons = evaluate_claim(
-        outcome.claim, actual_status=state["ticket"]["status"], change_count=0,
+        outcome.claim, actual_status=state["record"]["status"], change_count=0,
         change_ops=set(), known_ops=set())
     assert verdict == "contradicted", reasons
 

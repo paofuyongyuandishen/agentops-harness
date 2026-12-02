@@ -31,7 +31,7 @@ def main() -> int:
     run_id, d = _drive(c, "T-01", "A")
     print("final:", json.dumps({k: d[k] for k in ("status", "answer")}, ensure_ascii=False)[:300])
     print("steps:", len(d["steps"]), "grade:", json.dumps(d["grade"], ensure_ascii=False)[:300])
-    print("ticket:", (d.get("ticket") or {}).get("status"), "changes:", len(d.get("changes") or []))
+    print("record:", (d.get("record") or {}).get("status"), "changes:", len(d.get("changes") or []))
     # the demo needs two runs of the same task side by side; prove the endpoint both ways
     other, _ = _drive(c, "T-01", "B")
     cmp = c.get("/api/compare", params={"a": run_id, "b": other})
@@ -40,7 +40,7 @@ def main() -> int:
         return 3
     left, right = cmp.json()["runs"]
     for x in (left, right):
-        print(" ", x["group"], x["ticket_status"], x["change_count"], x["passed"],
+        print(" ", x["group"], x["record_status"], x["change_count"], x["passed"],
               "checked_operation=", x["checked_operation"], "recovered=", x["recovered"])
     return 0 if d["grade"]["passed"] else 1
 

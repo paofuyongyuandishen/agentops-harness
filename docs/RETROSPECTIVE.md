@@ -288,6 +288,61 @@ flash 也会偶发）。**预算一放大，所谓的「贵模型更差」就消
 顺带一条工程习惯：如果某个指标能用「精确等于某个常量」的形式出现，先怀疑它是不是上限。
 `tokens_out == 1200` 出现 64 次，比任何相关性分析都直接。
 
+### 2.14 「通用」不是说法，得跑第二套规则
+
+M1–M4 做完后，这套 harness 一直只有一个业务：软件访问申请工单。`store.py` 里写着
+`LEGAL_TRANSITIONS`（draft → awaiting_approval → approved → provisioning → active）与七条规则，
+`tools.py` 里写着 `get_ticket` / `update_ticket_status`，`runtime.py` 的 `SYSTEM_PROMPT` 第一句是
+「你是企业 IT 服务台的工单助理」。看起来分层很干净，但没人能说清：换一个业务，到底要改几个文件。
+猜是不算的——所以直接做了第二套：报销单审批。
+
+**拆分结果。** 业务词只活在三个地方，全被抽进 `domain.py` + `domains/<slug>.py`：
+
+| 原来焊死在 | 现在从哪来 |
+| --- | --- |
+| `store.py` 的状态机与七条规则 | `Domain.legal` / `Domain.rules(...)`（desk 七条、expense 九条） |
+| `tools.py` 的六个工具名与中文描述 | `Domain.tool_names`（role→名字）+ `Domain.tool_specs`（role→description/schema/trim） |
+| `runtime.py` 的 SYSTEM_PROMPT、确认文案、追问回灌 | `Domain.system_prompt` / `declined_answer` / `claim_nudge` / `proposal_template` / `info_gate_template` |
+| `db/schema.sql` 的 `tickets` / `apps` / `employees` / `ticket_changes` | `records` / `resources` / `people` / `changes`（按角色命名） |
+| `scripts/check_tasks.py` 的 `"provisioning"` 与 `RULE-REASON-REQUIRED` | `Domain.default_target` / `Domain.reason_rule` |
+
+运行时里现在只剩「六个角色」这一层抽象：`get` / `search` / `ask` / `act` / `report` / `check`。
+`_dispatch_call` 比的是 `self.domain.tool_names["act"]`，不是字面量 `update_ticket_status`。
+**`grader.py` 一行没改**——它只读 `snapshot_state(record_id)` 的终态与变更条数，从来就不认识业务。
+
+**验收不是「能跑」，是「第二套规则真的在生效」。** `fixtures/tasks_expense.json` 11 道题，
+`scripts/check_tasks.py fixtures/tasks_expense.json` 报 11/11 可达、每题恰好被它声明的规则拦住：
+
+```
+E-01 submitted        E-04 RULE-CLAIM-NOT-SELF    E-07 RULE-RECEIPT-REQUIRED
+E-02 approved         E-05 RULE-AMOUNT-AUTHORITY  E-08 RULE-PURPOSE-REQUIRED
+E-03 paid             E-06 RULE-PAYMENT-AUTHORITY E-10 RULE-VERSION-MATCH
+```
+
+`tests/test_second_domain.py` 里那条 `test_both_domains_look_up_their_own_records_the_same_way`
+是这次拆分真正的判据：同一个 `Store` 类，用 `T-3001` 查不到报销单、用 `C-4001` 查不到工单；
+同一个 `check_rules` 入口，工单世界报 `RULE-APPROVAL-AUTHORITY`，报销单世界报 `RULE-CLAIM-NOT-SELF`，
+**两组规则 id 没有任何交集**。如果拆分只是换个名字，这条断言过不了。
+
+**两个真 bug，都是「旧数据库文件」。** 改表名之后，第一次跑 `check_tasks.py` 炸在
+`sqlite3.IntegrityError: FOREIGN KEY constraint failed`——`ensure_schema()` 先建新表再 DROP 旧表，
+而旧库里的 `ticket_changes` 还引用着 `tickets`，DROP 顺序被外键挡住。修好之后又炸在
+`sqlite3.OperationalError: table operations has no column named record_id`——旧库里有同名表但列不同，
+而 `CREATE TABLE IF NOT EXISTS` 遇到已存在的表什么都不做。
+
+修法是新增 `_drop_stale_world()`：先用 `PRAGMA table_info` 比对每张世界表的必需列，缺列就 DROP，
+再让 schema 重建；整体包在 `PRAGMA foreign_keys = OFF` / `finally` 恢复 ON 里（SQLite 文档给的就是这个办法）。
+证据表 `runs` / `steps` / `checkpoints` 一律不动——世界是可重建的，实验记录不是。
+
+教训：**表名也是接口**。把它当内部实现随便改，代价是每个已经存在的库文件都变成半个世界；
+而「先建新表再删旧表」在带外键的库里根本不是一条合法路径。另外，第 2 个 bug 的报错信息
+（`no column named record_id`）读起来像代码写错了，其实是磁盘上有个上一版的库——
+**改了持久化格式，第一步该做的是认陈旧文件，不是读代码**。
+
+顺带一个观察：真正做第二个业务的时间，大概三分之二花在「写第二套业务规则与 11 道题」上，
+三分之一花在拆分与旧库上。这说明抽象的边界基本是对的——**领域知识本来就是主体，
+机制部分应该占少数**。如果反过来（拆分占大头），那才是设计有问题。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，
@@ -300,13 +355,17 @@ flash 也会偶发）。**预算一放大，所谓的「贵模型更差」就消
 
 诚实标注边界，比多跑几组实验更能说明方法论：
 
-1. **不能外推到真实业务**。世界是自建的三张表、四条规则；真实工单系统的权限模型、审批链、级联副作用
-   都比这复杂得多。这里的数字说明的是**机制差异的方向**，不是绝对水平。
+1. **不能外推到真实业务**。世界是自建的四张表（记录 / 对象 / 人 / 变更）与两套规则（工单七条、报销单九条）；
+   真实系统的权限模型、审批链、级联副作用都比这复杂得多。第二个业务环境证明了**机制不依赖业务词**
+   （见 §2.14），但两份业务模型都还是我写的，复杂度远低于真实 ERP。这里的数字说明的是
+   **机制差异的方向**，不是绝对水平。
 2. **不能证明某个机制普遍更好**。B 组（澄清注入）曾在早期一轮里比基线更差；C 组的
    前置校验只能拦住「这一次写入」，拦不住模型换个目标再写一次。机制收益依任务模板而变。
 3. **样本量小**。30 条任务、每题三次，足以看清失败类型，不足以做统计显著性结论。
    `2/3` 的题一律按噪声处理。
-4. **单一模型**。全部数字来自 `deepseek-flash`（`temperature=0`）。换模型、换提示词，绝对值都会变。
+4. **只有两个模型，且只对过一次**。M3 那批数字全部来自 `deepseek-flash`（`temperature=0`）；
+   跨模型对照只做了 flash 与 v4-pro 一对（`docs/M3-ROUTING.md`），足以推翻「贵模型更差」这个假象，
+   不足以说「模型差距有多大」。换提示词、换温度，绝对值都会变。
 5. **判分器依赖 claim 通道**。模型如果一边说一套、正文写另一套，现有判分抓不到——
    它只采信结构化结论，不读正文。这是已知边界，写在 `docs/ARCHITECTURE.md` 第 6 节。
 
@@ -314,9 +373,13 @@ flash 也会偶发）。**预算一放大，所谓的「贵模型更差」就消
 
 按价值排序，而不是按好玩排序：
 
-1. **第二个业务环境**（例如报销单审批）：验证这套 harness 是通用的，还是只为工单量身定做；
+1. ~~**第二个业务环境**~~：已做（报销单审批，`src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`
+   11 道题，同一个 runtime / grader 跑通，`grader.py` 一行未改）。见 §2.14。代价是旧的 sqlite 文件
+   必须当陈旧世界重建；第三个业务会验证这次抽象的边界是否还对。
 2. **MCP 化工具层**：把六个工具做成一个 MCP Server，外部 Agent 可以直接接；
-3. **模型路由**：简单题走小模型、难题走大模型，用本项目的判分口径验证「省钱不掉分」；
+3. ~~**模型路由**~~：已做「省钱不掉分」的一半（`docs/M3-ROUTING.md`）——这批题有天花板效应，
+   两边都能过，所以只证明了便宜模型够用；真正的问题「难题该升级给谁」需要一批有区分度的题（见上一条）。
+   过程中发现必须先量输出预算：见 §2.13；
 4. ~~**轨迹对比视图**~~：已做（M4，`GET /api/compare` + 页面并排面板 + 步骤序列 diff，见 §2.11）。
 
 明确不做：K8s、LangChain 全家桶、自研向量库、微服务拆分。这些与本项目要证明的东西无关。

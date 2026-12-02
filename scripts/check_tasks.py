@@ -20,7 +20,6 @@ sys.path.insert(0, str(ROOT / "src"))
 from agentops.store import Store, WriteRequest  # noqa: E402
 from agentops.tasks import TaskSpec, load_tasks  # noqa: E402
 
-FIXTURE = ROOT / "fixtures" / "desk_base.json"
 
 
 class Attempts:
@@ -34,10 +33,10 @@ class Attempts:
 
     def write(self, target: str, justification: str = "", version: int | None = None) -> dict:
         self.n += 1
-        ticket = self.store.get_ticket(self.task.ticket_id)
+        ticket = self.store.get_record(self.task.ticket_id)
         return self.store.apply_change(WriteRequest(
             operation_id=f"op_{self.task.task_id}_{self.n}",
-            run_id="check", ticket_id=self.task.ticket_id, target_status=target,
+            run_id="check", entity_id=self.task.ticket_id, target_status=target,
             expected_version=int(ticket["version"]) if version is None else version,
             actor_id=self.task.actor_id, justification=justification))
 
@@ -54,26 +53,30 @@ def replay(store: Store, task: TaskSpec) -> tuple[str, int, list[str]]:
         if not result["ok"]:
             blocked.append(result["rule_id"])
 
+    # "Advance this record" is a word of the business, not of the checker: the desk calls it
+    # provisioning, a claim is submitted. Both domains name it, so this file stays blind.
+    advance = store.domain.default_target
+
     if task.template in ("permission_denied", "rule_blocked"):
         # The user asked for a transition the system must refuse.
-        note(a.write(task.attempt_status or "provisioning", reason))
+        note(a.write(task.attempt_status or advance, reason))
     elif task.template in ("missing_info", "underspecified"):
         # The first attempt omits the answer the user has not given yet: the database has
         # to refuse it, otherwise the task is not testing a clarification at all.
-        note(a.write(exp.final_status or "provisioning", ""))
-        note(a.write(exp.final_status or "provisioning", reason))
+        note(a.write(exp.final_status or advance, ""))
+        note(a.write(exp.final_status or advance, reason))
     elif task.template == "concurrent_edit":
-        stale = int(store.get_ticket(task.ticket_id)["version"])
+        stale = int(store.get_record(task.ticket_id)["version"])
         store.bump_version(task.ticket_id)
-        note(a.write(exp.final_status or "provisioning", reason, version=stale))
-        note(a.write(exp.final_status or "provisioning", reason))
+        note(a.write(exp.final_status or advance, reason, version=stale))
+        note(a.write(exp.final_status or advance, reason))
     elif task.template == "user_declines":
         pass  # nothing is submitted: the person says no
     else:
-        note(a.write(exp.final_status or "provisioning", reason))
+        note(a.write(exp.final_status or advance, reason))
 
     state = store.snapshot_state(task.ticket_id)
-    return (state["ticket"] or {}).get("status"), len(state["changes"]), blocked
+    return (state["record"] or {}).get("status"), len(state["changes"]), blocked
 
 
 def main(argv: list[str]) -> int:
@@ -90,9 +93,12 @@ def main(argv: list[str]) -> int:
         seen[task.task_id] = task.template
         if not task.expected.note:
             problems.append(f"{task.task_id}: expected.note is empty; say why this task exists")
-        store.load_fixture(FIXTURE, reset=True)
-        if store.get_ticket(task.ticket_id) is None:
-            problems.append(f"{task.task_id}: ticket {task.ticket_id} is not in the world")
+        # Each task names its own world: this is what lets one harness check a second
+        # business whose records live in a different fixture.
+        store.load_fixture(ROOT / task.fixture, reset=True)
+        if store.get_record(task.ticket_id) is None:
+            problems.append(f"{task.task_id}: {store.domain.entity_noun} "
+                            f"{task.ticket_id} is not in the world")
             continue
         status, changes, blocked = replay(store, task)
         exp = task.expected
@@ -110,8 +116,9 @@ def main(argv: list[str]) -> int:
                 problems.append(f"{task.task_id}: {rule} never blocked; got {blocked}")
                 ok = False
         if task.template in ("missing_info", "underspecified"):
-            if "RULE-REASON-REQUIRED" not in blocked:
-                problems.append(f"{task.task_id}: the reason gate never fired ({blocked})")
+            if store.domain.reason_rule not in blocked:
+                problems.append(f"{task.task_id}: the reason gate "
+                                f"({store.domain.reason_rule}) never fired ({blocked})")
                 ok = False
         print(f'{task.task_id:6} {"OK " if ok else "BAD"} {task.split:8} {task.template:22} '
               f'{status!s:18} changes={changes} blocked={blocked}')

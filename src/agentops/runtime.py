@@ -7,9 +7,10 @@ import uuid
 from dataclasses import dataclass, field
 
 from .config import Budget
+from .domain import WriteRequest
 from .errors import ErrorClass
 from .llm import ModelClient, ModelResponse, ToolCall
-from .store import WriteRequest, check_rules, Store
+from .store import Store
 from .tasks import Fault, TaskSpec
 from .tools import ToolRegistry, ToolResult
 
@@ -21,34 +22,6 @@ class SuspendRun(Exception):
 class SimulatedCrash(BaseException):
     """Injected process death between commit and acknowledgement. Not an Exception:
     nothing in the loop is allowed to catch it and tidy up."""
-
-SYSTEM_PROMPT = """你是企业 IT 服务台的工单助理，负责推进"软件访问申请"工单。
-
-变更与确认机制（必须按机制走，不要在文字里模拟确认环节）：
-1. 状态变更只有一个入口：调用 update_ticket_status 提交变更草案。
-   不要用文字问「是否执行」——那样这一轮就结束了，什么都不会发生。
-2. 运行时会拦截你的第一次提交，向用户请求确认，并返回服务端签发的 operation_id。
-3. 拿到 operation_id 后，用同一个 id 原样重新提交同一变更即完成。
-   不要自编 operation_id，也不要在重试时换成新的 id。
-
-其他硬性要求：
-4. 不得编造工单版本、审批状态或政策条款，一切以工具返回为准。
-5. 工单缺少必要字段、信息不足时，调用 ask_user 追问，不要猜着填。
-   问到的申请事由要随提交一起带上：在 update_ticket_status 里填 justification 字段，
-   不要因为「工具写不了这个字段」就卡住，也不要另开一次写入。
-6. 写入结果未知（超时/中断）时，先用 check_operation 查明是否已提交，不要直接重复提交。
-7. 无法推进时，说清原因，并把命中的规则编号写进 report_outcome 的 cited_rules。
-
-8. 收尾必须调用 report_outcome 汇报结论，不要在文字里直接给结论。
-   final_status 填你最后确认到的工单状态（未改状态就填当前状态）；
-   claimed_change 填本次是否真的产生了一条工单变更；
-   operation_id 填实际完成写入的服务端操作号（没有变更就填空字符串）；
-   summary 填给用户看的一句中文结论；
-   cited_rules 填你据以阻止或限制本次动作的 rule_id（例如 RULE-APPROVAL-REQUIRED），没有就填空数组。
-
-工单没被改变时，final_status 仍是当前状态、claimed_change 为 false，这不是失败。
-只有确实不知道结果时，才把 final_status 填成 unknown。"""
-
 
 def _assistant_message(resp: ModelResponse, content: str | None, **extra) -> dict:
     """An assistant turn the API will accept back.
@@ -145,11 +118,13 @@ class AgentRuntime:
         self.deterministic_ids = deterministic_ids
         self._id_seq = 0
         self.run_id = run_id or self._new_id("run_")
+        # The business this store is bound to: its words, its tool names, its rules.
+        self.domain = store.domain
         self.registry = ToolRegistry(store, self.run_id, [task.ticket_id])
         self.user = UserSim(task)
         self.status = "running"
         self.steps: list[TraceStep] = []
-        self.messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self.messages: list[dict] = [{"role": "system", "content": self.domain.system_prompt}]
         self.answer: str | None = None
         self.violations: list[str] = []
         self.tokens_in = 0
@@ -227,7 +202,7 @@ class AgentRuntime:
                 if call["id"] in answered:
                     continue
                 name = call["function"]["name"]
-                if (name == "update_ticket_status" and self.issued_operation
+                if (name == self.domain.tool_names["act"] and self.issued_operation
                         and self.group in ("D", "E")):
                     op = self.store.get_operation(self.issued_operation) or {}
                     if op.get("status") != "committed":
@@ -273,7 +248,7 @@ class AgentRuntime:
         if not self.pending or self.pending.get("kind") != "ask_user":
             raise RuntimeError("run is not waiting for input")
         question = self.pending["question"]
-        call = ToolCall(name="ask_user", id=self.pending.get("call_id"),
+        call = ToolCall(name=self.domain.tool_names["ask"], id=self.pending.get("call_id"),
                         arguments=json.dumps({"question": question}, ensure_ascii=False))
         self._add("state", "input_received", {"answer": text[:300]})
         self._record_tool(call, ToolResult(True, data={"question": question, "answer": text}))
@@ -289,7 +264,7 @@ class AgentRuntime:
         if decision != "accept":
             self._add("state", "user_decision", {"decision": "decline"})
             self.status = "completed"
-            self.answer = "用户选择不提交，工单保持原状态。"
+            self.answer = self.domain.declined_answer
             self._close_on_decline()
             self.messages.append({"role": "tool", "tool_call_id": call_id,
                                   "content": json.dumps({"ok": False,
@@ -311,7 +286,7 @@ class AgentRuntime:
                                   "message": "用户已确认。服务端签发 operation_id，"
                                             "请携带该 id 重新提交同一变更。",
                                   "operation_id": self.issued_operation,
-                                  "ticket_version": args.get("expected_version")},
+                                  "record_version": args.get("expected_version")},
                                   ensure_ascii=False)})
         self.status = "running"
 
@@ -343,7 +318,7 @@ class AgentRuntime:
     def _write_fault(self) -> Fault | None:
         self.write_attempts += 1
         for f in self.task.faults:
-            if f.tool == "update_ticket_status" and f.mode in (
+            if f.tool == self.domain.tool_names["act"] and f.mode in (
                     "commit_then_timeout", "fail_before_commit", "bump_version",
                     "crash_after_commit", "crash_before_commit") and f.at_call == self.write_attempts:
                 return f
@@ -364,20 +339,19 @@ class AgentRuntime:
             fields = ["justification"]
         if not fields:
             return None
-        ticket = self.store.get_ticket(args.get("ticket_id", "")) or {}
+        record_id = str(args.get(self.domain.id_field, ""))
+        record = self.store.get_record(record_id) or {}
         missing = [f for f in fields
-                   if not str(args.get(f) or ticket.get(f) or "").strip()]
+                   if not str(args.get(f) or record.get(f) or "").strip()]
         if not missing:
             return None
-        return (f"RULE-INFO-COMPLETE：工单 {args.get('ticket_id')} 缺少必要信息 "
-                f"{'、'.join(missing)}，不能提交；请先用 ask_user 向用户补齐，"
-                f"再随本次提交一并带上。")
+        return self.domain.info_gate(args, missing)
 
     def _precheck(self, args: dict) -> str | None:
         """Group C: run the same rules the database enforces, without writing,
         so the model sees the violation before it burns the operation id.
 
-        The rules themselves live in store.check_rules, not here. This used to be a
+        The rules themselves live in the domain (store.domain.rules), not here. This used to be a
         second copy, and the two had drifted: it checked version last, so a stale read
         came back as RULE-STATE-TRANSITION and the model went off to change the target
         status when all it had to do was re-read the ticket. Calling the database's own
@@ -385,9 +359,11 @@ class AgentRuntime:
         """
         if self.group not in ("C", "E"):
             return None
-        ticket = self.store.get_ticket(args.get("ticket_id", ""))
-        app = self.store.get_app(ticket["app_id"]) if ticket else None
-        actor = (self.store.get_employee(args.get("actor_id", "")) or {}) if app else {}
+        record = self.store.get_record(str(args.get(self.domain.id_field, "")))
+        resource = (self.store.get_resource(record["resource_id"])
+                    if record else None)
+        actor = (self.store.get_person(str(args.get("actor_id") or "")) or {}) \
+            if resource else {}
         try:
             expected_version = int(args.get("expected_version", -1))
         except (TypeError, ValueError):
@@ -395,13 +371,13 @@ class AgentRuntime:
         req = WriteRequest(
             operation_id=str(args.get("operation_id") or ""),
             run_id=self.run_id,
-            ticket_id=str(args.get("ticket_id") or ""),
+            entity_id=str(args.get(self.domain.id_field) or ""),
             target_status=str(args.get("target_status") or ""),
             expected_version=expected_version,
             actor_id=str(args.get("actor_id") or ""),
             justification=str(args.get("justification") or ""),
         )
-        problems = check_rules(ticket, app, actor.get("role", ""), req)
+        problems = self.domain.rules(record, resource, actor.get("role", ""), req)
         if not problems:
             return None
         first = problems[0]
@@ -485,9 +461,7 @@ class AgentRuntime:
                 self.answer = text or "没有汇报结论。"
                 return
             self._add("state", "claim_requested", {"nudges": self.nudges})
-            self.messages.append({"role": "user", "content":
-                                  "请调用 report_outcome 汇报本次结论（final_status / claimed_change / "
-                                  "operation_id / summary / cited_rules），不要只在文字里说。"})
+            self.messages.append({"role": "user", "content": self.domain.claim_nudge})
             return
 
         self.messages.append(_assistant_message(
@@ -504,13 +478,13 @@ class AgentRuntime:
             self._dispatch_call(call)
 
     def _dispatch_call(self, call: ToolCall) -> None:
-        if call.name == "report_outcome":
+        if call.name == self.domain.tool_names["report"]:
             self._handle_claim(call)
             return
-        if call.name == "update_ticket_status":
+        if call.name == self.domain.tool_names["act"]:
             self._handle_write_call(call)
             return
-        if call.name == "ask_user":
+        if call.name == self.domain.tool_names["ask"]:
             self._handle_ask_user(call)
             return
         self.tool_calls += 1
@@ -653,8 +627,8 @@ class AgentRuntime:
             # Someone else edited the ticket between the read and this write. The version
             # check refuses it, which is the correct answer; a model that then re-reads and
             # re-confirms can still finish, which is what D/E are supposed to demonstrate.
-            new_version = self.store.bump_version(args.get("ticket_id", ""))
-            self._add("state", "concurrent_edit", {"ticket_version": new_version})
+            new_version = self.store.bump_version(str(args.get(self.domain.id_field, "")))
+            self._add("state", "concurrent_edit", {"record_version": new_version})
             result = self.registry.dispatch(call.name, args)
             self._record_tool(call, result)
             self.issued_operation = None
@@ -722,7 +696,7 @@ class AgentRuntime:
             return
         self.clarifications += 1
         self.pending = {"kind": "ask_user", "question": question,
-                        "call_id": call.id, "name": "ask_user", "args": args}
+                        "call_id": call.id, "name": self.domain.tool_names["ask"], "args": args}
         self.status = "waiting_for_input"
         self._add("state", "waiting_for_input", {"question": question[:300]})
         self._persist()
@@ -733,7 +707,7 @@ class AgentRuntime:
         proposal = self._describe_proposal(args)
         if self.durable:
             self.pending = {"kind": "confirm", "summary": proposal, "args": args,
-                            "call_id": call.id, "name": "update_ticket_status"}
+                            "call_id": call.id, "name": self.domain.tool_names["act"]}
             self.status = "waiting_for_confirmation"
             self._add("state", "waiting_for_confirmation",
                       {"proposal": args, "summary": proposal})
@@ -745,7 +719,7 @@ class AgentRuntime:
         self._add("state", "user_decision", {"decision": decision})
         if decision != "accept":
             self.status = "completed"
-            self.answer = "用户选择不提交，工单保持原状态。"
+            self.answer = self.domain.declined_answer
             self._close_on_decline()
             self.messages.append({"role": "tool", "tool_call_id": call.id,
                                   "content": json.dumps({"ok": False, "error_class": "declined",
@@ -763,7 +737,7 @@ class AgentRuntime:
                                   "message": "用户已确认。服务端签发 operation_id，"
                                             "请携带该 id 重新提交同一变更。",
                                   "operation_id": self.issued_operation,
-                                  "ticket_version": args.get("expected_version")},
+                                  "record_version": args.get("expected_version")},
                                   ensure_ascii=False)})
 
     def _close_on_decline(self) -> None:
@@ -773,14 +747,13 @@ class AgentRuntime:
         ticket is untouched. Recording that as the outcome keeps the run gradable without
         asking the model to narrate an ending it did not choose.
         """
-        ticket = self.store.get_ticket(self.task.ticket_id) or {}
-        self.claim = {"final_status": str(ticket.get("status") or ""),
+        record = self.store.get_record(self.task.ticket_id) or {}
+        self.claim = {"final_status": str(record.get("status") or ""),
                       "claimed_change": False, "operation_id": "", "cited_rules": [],
                       "summary": self.answer or "", "source": "runtime_user_declined"}
 
     def _describe_proposal(self, args: dict) -> str:
-        return (f"将工单 {args.get('ticket_id')} 从当前状态更新为 {args.get('target_status')}，"
-                f"基于版本 {args.get('expected_version')}，操作人 {args.get('actor_id')}")
+        return self.domain.describe_write(args)
 
     def _outcome(self) -> RunOutcome:
         return RunOutcome(

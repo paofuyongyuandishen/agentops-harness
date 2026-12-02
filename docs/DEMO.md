@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 57 passed
+python -m pytest -q                                      # 64 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -176,7 +176,36 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_routing.py \
 模型能说多少话；这类偏差有方向性——它总是让更需要思考的模型看起来更差，恰好和「更强」相反。
 见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.13。
 
-## 常见追问与回答
+## 6. 换一个业务，机制不用改（约 40 秒）
+
+```bash
+PYTHONIOENCODING=utf-8 python scripts/check_tasks.py fixtures/tasks_expense.json
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_expense.json \
+    --client scripted --script fixtures/scripts_expense.json --only E-01,E-04,E-07 \
+    --out runs/_expense_smoke
+python -m pytest -q tests/test_second_domain.py
+```
+
+第一行不花 token、三秒出结果：11 道报销单题目全部可达，且每题恰好被它声明的规则拦住——
+`RULE-CLAIM-NOT-SELF`（申请人不能自己批）、`RULE-RECEIPT-REQUIRED`（没发票不给提交）、
+`RULE-AMOUNT-AUTHORITY`（超成本中心额度要总监）、`RULE-PAYMENT-AUTHORITY`（只有财务能标记已付款）。
+这四条规则在工单世界里一条都不存在。
+
+要讲的三个点：
+
+1. **业务词只活在 `domains/` 里**。`src/agentops/domains/desk.py` 是软件访问工单（7 条规则），
+   `domains/expense.py` 是报销单（9 条规则）。状态机、工具名与描述、提示词、确认文案全在 `Domain` 里，
+   运行时只剩六个角色 `get/search/ask/act/report/check`。
+2. **`grader.py` 一行没改**。它只读 `snapshot_state(record_id)` 的终态与变更条数，
+   从来就不认识业务——这正是「判分只看事实」那句话的具体形状。
+3. **验收不是「能跑」，是「第二套规则在生效」**。`tests/test_second_domain.py` 断言：
+   同一个 `Store`，用 `T-3001` 查不到报销单、用 `C-4001` 查不到工单；
+   同一个规则入口，工单世界报 `RULE-APPROVAL-AUTHORITY`、报销单世界报 `RULE-CLAIM-NOT-SELF`，
+   **两组规则 id 没有交集**。
+
+要主动交代的短板：两套业务模型都是我写的，复杂度远低于真实 ERP；而且改表名让磁盘上旧的
+sqlite 文件变成半个世界（同名表不同列 + 旧外键），必须靠 `PRAGMA table_info` 比对后重建——
+**表名也是接口**。见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.14。
 
 ## 常见追问与回答
 
@@ -190,6 +219,7 @@ PYTHONIOENCODING=utf-8 python scripts/make_report_routing.py \
 | 崩溃恢复是不是只是加了个 try/except？ | 不是：进程用 `os._exit(9)` 真死，确认记录和写入在同一事务里落库，重启后新进程只能靠数据库里的 `issued_operation` 判断「写没写成」，再用同一 id 重试或直接取回结果 |
 | 那 D 组到底赢在哪？ | 赢在往返次数，不在正确率。A 组每次重启自己查 `check_operation`（6 题次 6 次），D 组 0 次，平均 llm 7.17 → 6.33。真实模型本来就会自查，所以正确率打平 |
 | 换个模型不就行了？ | 换模型先要证明换的只有模型。第一轮 pro 反而比 flash 差 20 次，逐 trace 看是回复精确停在 1200 token 的输出上限上——推理模型把额度花在思考里，既没内容也没工具调用。放大预算重跑，差距消失，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.13 |
+| 这套东西只对 IT 工单有效吧？ | 系统里现在有两个业务：软件访问工单（7 条规则）与报销单（9 条规则，含发票必需、金额分级授权、只有财务能标记已付款）。同一个 `AgentRuntime`、同一个 `grader.py`（一行未改）跑通，11 道报销单题目可达性自检 11/11，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.14 |
 | 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
 
 ## 收尾一句话

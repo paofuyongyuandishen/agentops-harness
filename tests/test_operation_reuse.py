@@ -25,7 +25,7 @@ def store(tmp_path):
 
 
 def _req(op, target, version):
-    return WriteRequest(operation_id=op, run_id="r1", ticket_id="T-3001",
+    return WriteRequest(operation_id=op, run_id="r1", entity_id="T-3001",
                         target_status=target, expected_version=version, actor_id="E-1001")
 
 
