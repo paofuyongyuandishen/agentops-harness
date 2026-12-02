@@ -474,11 +474,73 @@ def _scrub_text(value):
 页面没有登录，展示的是整条 trace。容器里必须监听 `0.0.0.0` 才能被发布端口访问，所以 Dockerfile 显式传 `--allow-public`，
 `docker-compose.yml` 把发布端口收成 `127.0.0.1:8848:8848`——**容器内全开、宿主机只发本机**。
 
-### 打包这里没有验证过什么
+### 真的从 wheel 装了一次
 
-这台机器没有网络，`pip wheel .` 与 `pip install -e .` 都跑不起来。
-`tests/test_packaging.py` 用「读 `pyproject.toml` + import 检查」代替安装验证：
-发行名、版本一致性、`package-data` 里的 schema 文件真的含 `CREATE TABLE`、console script 指向可调用对象、
-依赖列表恰为 `["pydantic>=2"]`。这比真装一遍弱一档，测试 docstring 里写明了这一点。
+网络恢复后补上了这一步，也顺手暴露出一个只有装完才发现的问题（见 RETROSPECTIVE §2.23）：
+
+```
+pip wheel . --no-deps -w /tmp/wheeltest        # 85909 字节，26 个条目，含 agentops_harness/db/schema.sql
+python -m venv /c/tmp/_venvtest && pip install <wheel>
+cd /c/tmp && agentops-harness eval --tasks <仓库里的任务文件> --client scripted ...   # 通过
+```
+
+失败的第一次报的是 `C:\\tmp\\_venvtest\\Lib\\fixtures\\desk_base.json`：
+`PROJECT_ROOT = Path(__file__).resolve().parents[2]` 在 checkout 里是仓库根，在 site-packages 里是 `Lib/`——
+格式正确、指向空气。现在的解析顺序是三层：
+
+| 想知道什么 | 怎么找 | 找不到时 |
+| --- | --- | --- |
+| 仓库根 / 数据目录 | `AGENTOPS_HOME` → 含 `fixtures/` 的仓库根 → 当前工作目录 | 用当前目录，不猜 |
+| 任务的世界文件 | 任务文件的第 1–4 层父目录 → `PROJECT_ROOT` | 返回第一个候选路径，让报错说得出话 |
+
+`tests/test_packaging.py` 仍然只证明清单对得上；`tests/test_installed_layout.py` 补的是另一半——
+假 site-packages 加 `chdir` 时选当前目录、`AGENTOPS_HOME` 优先、任务文件放一层深也找得到、
+`--tasks` 指错时退出 2 且不写报告。
+
+## 16. 两个数字的归属：pass^k 与版本号
+
+这一节记两处「算的不是你以为的那个东西」，修法方向一致：**把量算在能被验证的地方**。
+
+### pass^k：跑满 k 次才算过
+
+`src/agentops_harness/eval_stats.py` 里两个函数：`pass_hat_k(runs, k)` 与 `summarize_repeats(runs, k)`。
+
+```python
+def pass_hat_k(runs: list[bool], k: int) -> float | None:
+    if k <= 0 or len(runs) < k:
+        return None            # not measured, which is not the same as measured to be zero
+    return 1.0 if all(runs[:k]) else 0.0
+```
+
+`--repeat 1` 时报告里 `pass_hat_k` 是 `None`，而不是悄悄等于 `pass_at_1`；
+只跑了一次的任务也会进 `incomplete_tasks`，不会从分母里消失。`run_eval.py` 的汇总循环里，
+`attempts[group][task_id]` 的列表是**先取再判断**有没有真的跑过——这和 §11 的可达性自检是同一条规矩：分母不能悄悄变小。
+
+### 版本号由运行时持有
+
+`WriteRequest` 把版本从「调用方的陈述」拆成「陈述 + 运行时的读数」：
+
+```python
+expected_version: int              # what the caller says it saw
+held_version: int | None = None    # what the runtime read when the person agreed
+
+@property
+def version_checked(self) -> int:
+    return self.expected_version if self.held_version is None else self.held_version
+```
+
+| 时刻 | 谁在读 | 存在哪里 |
+| --- | --- | --- |
+| 用户点「提交」 | 运行时 `_hold_version(args)` 读一次记录 | `held_version`，随 `export_state()` 进快照 |
+| 进程重启 | `from_state()` 恢复 | 同一份快照，`registry.held_version` 同步 |
+| 提交写入 | 规则读 `req.version_checked` | 运行时的读数，不是模型报的数 |
+| 提交的数字与读数不符 | `RULE-VERSION-MATCH` + `stale_proposal` 轨迹 | 拒绝，并要求重新确认 |
+| 写入结束 | `_clear_confirmation()` | 清空——一次批准只覆盖一个版本 |
+
+守卫的**位置**也是设计的一部分：它在 `RULE-CONFIRMED-PROPOSAL` 之后、信息门之前。
+先答「这是不是人批准的那个提案」，再答「这个提案过时了没有」，报错才对得上调用方做错了什么。
+`held_version is None` 时退回旧语义，让 `scripts/check_tasks.py` 这类直接调 `apply_change` 的工具继续工作。
+工单、报销单、预订三个领域的版本规则都改读 `version_checked`；仓库外的 world 同理——它拿到的是 `WriteRequest`，不是模型的参数。
+
 
 

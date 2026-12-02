@@ -19,6 +19,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -75,3 +77,20 @@ def test_a_partly_skipped_run_still_writes_a_whole_report(tmp_path):
     # pass_rate silently mixes "the agent was wrong" with "the harness never asked".
     assert group["not_run"] == 1
     assert group["ran"] == 1
+
+def test_the_help_text_renders(capsys):
+    """`--help` used to raise: argparse keeps the string, then %-formats it.
+
+    One unescaped "60%" in the --repeat description was enough to make the first command a
+    new user is likely to try exit with a ValueError instead of printing usage.
+    """
+    from agentops_harness import run_eval
+
+    with pytest.raises(SystemExit) as exit_info:
+        run_eval.main(["--help"])
+
+    assert exit_info.value.code == 0
+    printed = capsys.readouterr().out
+    assert "--repeat" in printed
+    assert "60% task" in printed
+

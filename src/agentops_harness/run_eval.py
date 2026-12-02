@@ -10,12 +10,13 @@ from pathlib import Path
 
 from .config import Budget, load_settings
 from .errors import DomainError
+from .eval_stats import summarize_repeats
 from .grader import grade
 from .llm import OpenAICompatClient, RecordingClient, ScriptedClient, replay_cassette
 from .runtime import AgentRuntime
 from .scripted_runner import PendingAwareScriptedClient, attach_issued_hook
 from .store import Store
-from .tasks import load_tasks
+from .tasks import fixture_bases, fixture_path, load_tasks
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -73,8 +74,10 @@ def _replay_script(cassette: str) -> list[dict]:
     return rows
 
 
-def run_one(task, group: str, client, store: Store, budget: Budget):
-    store.load_fixture(PROJECT_ROOT / task.fixture, reset=True)
+def run_one(task, group: str, client, store: Store, budget: Budget,
+            tasks_path: str | Path | None = None):
+    bases = fixture_bases(tasks_path)
+    store.load_fixture(fixture_path(task, *bases, PROJECT_ROOT), reset=True)
     runtime = AgentRuntime(store, client, task, group=group, budget=budget)
     if isinstance(client, (PendingAwareScriptedClient, RecordingClient)):
         # Both the scripted client and the recorder need to know which id the server signed,
@@ -86,12 +89,18 @@ def run_one(task, group: str, client, store: Store, budget: Budget):
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="AgentOps Harness eval runner")
-    ap.add_argument("--tasks", default=str(PROJECT_ROOT / "fixtures" / "tasks_kickoff.json"))
+    ap.add_argument("--tasks", default=str(PROJECT_ROOT / "fixtures" / "tasks_kickoff.json"),
+                    help="the task file to run; a task's fixture is looked up beside it "
+                         "first, then under AGENTOPS_HOME")
     ap.add_argument("--groups", default="A", help="comma separated, e.g. A,B,C,D,E")
     ap.add_argument("--client", default="scripted", choices=["scripted", "openai", "replay"])
     ap.add_argument("--script")
     ap.add_argument("--cassette")
-    ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="run every task k times; the report then carries pass^k as well as "
+                         # argparse runs %-formatting over help strings, so a bare percent sign
+                         # makes `--help` itself crash with "unsupported format character".
+                         "the mean, because a task that passes 3 of 5 tries is not a 60%% task")
     ap.add_argument("--out", default=str(PROJECT_ROOT / "runs" / "report"))
     ap.add_argument("--only", default=None,
                     help="one task id, or several separated by commas")
@@ -105,6 +114,15 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_settings()
     if args.model:
         settings.model.model = args.model
+    if not Path(args.tasks).exists():
+        # In a checkout the default path exists, so this only fires for an installed copy
+        # or a typo. Saying which file was wanted -- and how to point it somewhere -- is the
+        # difference between a five-second fix and a traceback through the store.
+        print(f"找不到任务文件：{args.tasks}。\n"
+              "从仓库目录运行，或用 --tasks 指向一个任务文件；"
+              "fixture 会先在该文件旁边查找，其次在 AGENTOPS_HOME 下查找。",
+              file=sys.stderr)
+        return 2
     tasks = load_tasks(args.tasks)
     everything = {t.task_id for t in tasks}
     scripts = (json.loads(Path(args.script).read_text(encoding="utf-8"))
@@ -164,7 +182,8 @@ def main(argv: list[str] | None = None) -> int:
                         continue
                     client = PendingAwareScriptedClient(entry)
                 try:
-                    outcome, g = run_one(task, group, client, store, settings.budget)
+                    outcome, g = run_one(task, group, client, store, settings.budget,
+                                     tasks_path=args.tasks)
                 except DomainError as err:
                     store.close()
                     rows.append({"task_id": task.task_id, "group": group, "run_id": "-",
@@ -208,8 +227,18 @@ def main(argv: list[str] | None = None) -> int:
 
     summary: dict = defaultdict(lambda: {"tasks": 0, "ran": 0, "not_run": 0, "passed": 0,
                                          "llm_calls": 0, "tool_calls": 0, "tokens": 0, "ms": 0})
+    # Per task, the outcome of each attempt in attempt order. The mean over attempts is already
+    # in "passed"; pass^k needs the sequence, because "3 of 5" and "3 of 3" are the same average
+    # and a completely different thing to hand a user.
+    attempts: dict = defaultdict(lambda: defaultdict(list))
     for row in rows:
         s = summary[row["group"]]
+        # Touching the list first registers the task even when no attempt ran. A task that was
+        # asked for and never executed must show up as unjudged in pass^k, not vanish from it:
+        # a headline computed over three of five tasks is the same lie as an empty report.
+        seq = attempts[row["group"]][row["task_id"]]
+        if row.get("ran", True):
+            seq.append(bool(row["passed"]))
         s["tasks"] += 1
         # A sample that never ran is not a failed attempt. Counting it as one drags the pass
         # rate down for a reason the agent had no part in; dropping it altogether overstates
@@ -226,9 +255,15 @@ def main(argv: list[str] | None = None) -> int:
     table = []
     for group, s in sorted(summary.items()):
         ran = s["ran"]
+        repeats = summarize_repeats(dict(attempts.get(group, {})), args.repeat)
         table.append({"group": group, "tasks": s["tasks"], "ran": ran,
                       "not_run": s["not_run"], "passed": s["passed"],
                       "pass_rate": round(s["passed"] / ran, 3) if ran else 0,
+                      "repeats": args.repeat,
+                      "pass_at_1": repeats["pass_at_1"],
+                      "pass_hat_k": repeats["pass_hat_k"],
+                      "unstable_tasks": repeats["unstable"],
+                      "incomplete_tasks": repeats["incomplete"],
                       "avg_llm_calls": round(s["llm_calls"] / ran, 1) if ran else 0,
                       "avg_tool_calls": round(s["tool_calls"] / ran, 1) if ran else 0,
                       "avg_tokens": round(s["tokens"] / ran) if ran else 0,

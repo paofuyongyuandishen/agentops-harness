@@ -602,6 +602,132 @@ def _scrub_text(value):
 
 教训：**默认值是一份被签署的声明**。「我们自己用没问题」不是理由，因为默认值承诺的是「任何人这样用都没问题」。
 
+### 2.21 146/150 回答不了「明天同一个请求还会不会一样」
+
+主实验报的是 pass@1：150 个题次里过了 146 个。这个数字听起来很稳，但它对同一个问题的答案是
+「不知道」——它只说明「随便挑一次跑，大概会过」，没有说明「同一个请求连跑五次，五次都过」。
+对读这份报告的人来说，后者才是他想知道的那件事：这套东西接进生产之后，每天会不会有几次说不准。
+
+τ-bench 的 `pass^k` 就是这个问题：同一个任务跑 k 次，**k 次全过才算过**。它和平均通过率是两个不同的量，
+而且是更严格的量——[True, True, False, True] 的平均是 0.75，`pass^4` 是 0。
+
+实现上有两个地方必须小心，否则算出来的数字会骗人：
+
+- **跑不满 k 次不是失败，是没测**。任务只跑了两次就问「pass^4 是多少」，正确答案是「不知道」
+  （返回 `None`），不是 0。报 0 会把「没测」变成「坏了」，而这两种情况在报告里长得一模一样。
+- **一次都没跑的任务也要登记**。汇总时先在 `attempts[group][task_id]` 上取一次列表再判断有没有跑，
+  而不是「跑了才登记」——否则一个三题里只跑了两题的批次，会以两题的分母算出一个很好看的总数。
+  §2.17 的教训在这里又出现了一次：**分母是报告最容易被悄悄做手脚的地方**。
+
+```python
+def pass_hat_k(runs: list[bool], k: int) -> float | None:
+    if k <= 0 or len(runs) < k:
+        return None            # not measured, which is not the same as measured to be zero
+    return 1.0 if all(runs[:k]) else 0.0
+```
+
+`--repeat 3` 之后的报告同时带 `pass_at_1`、`pass_hat_k`、`unstable_tasks`（既过又不过的任务 id）
+和 `incomplete_tasks`。`--repeat 1` 时 `pass_hat_k` 明确是 `None` 而不是等于 `pass_at_1`：
+**同一个数字换个更严的名字，是伪装成第二个发现**。
+
+第一次真跑 `--repeat 3`（deepseek-flash，温度 0，24 题）的结果很值得记：
+**`pass_at_1` 0.875、`pass_hat_k` 0.875、`unstable_tasks` 空**。三次结果逐题一致，
+失败的三次全部是同一个任务 T-03，三次的失败原因一字不差（`changes=4 expected=1`、
+`claim missing: no report_outcome was filed`），与 `docs/BASELINE-REALMODEL-A.md` 里
+温度不同时那一行「0/3」也对得上。
+
+于是这里有一个必须说清楚的事：**在这台机器上，pass^k 没有比 pass@1 更严，因为它没有发现任何抖动**。
+这不是 pass^k 没用，而是它给出了一条别的结论：这批失败不是随机的，是模型稳定地走错同一条路——
+多跑几次不会让 T-03 变好，改提示或改机制才可能。两个数字相等时，正确的话是「三次全一样」，
+**不是「通过率 87.5%，很稳定」**：稳定性本身是结论，不能当成通过率的形容词。
+顺带修了一个小得离谱的洞：`--repeat` 的帮助文本里写了「60%」，而 argparse 会对 help 串做一次 %-格式化，
+于是 `run_eval.py --help` 直接抛 `ValueError: unsupported format character 't'`。
+一个新用户最可能敲的第一条命令，崩在帮助文本上。测试补了一条 `test_the_help_text_renders`——
+**没人会写「我自己跑的时候加个参数绕过去」的那种修复，因为下一个人不知道有这个坑**。
+
+教训：报告里最容易误导人的不是错数字，是**名字对不上的数字**。一个叫「通过率」的列，如果实际上只跑了
+一遍，它就应该叫 `pass@1`，并且旁边那列写着「没测」。
+
+### 2.22 版本号由模型报，就等于没有版本守卫
+
+所有写入都带 `expected_version`，规则第一条就是 `RULE-VERSION-MATCH`：提交的版本和数据库里的版本不一致就拒绝。
+这条守卫一直在，看起来也很完整——直到有人问：**这个 `expected_version` 是谁填的？**
+
+填它的是模型。运行时把模型报的数字原样塞进 `WriteRequest`，规则拿它和记录当前版本比。
+于是守卫真正拦住的是「模型读到了旧版本」，却完全拦不住另一半：模型读了记录、拿到 3、
+在用户批准之后记录变成了 4，模型看到 4 之后提交 4——守卫一路放行，而人批准的是**看到 3 时**的那个提案。
+外部论文在 replay 上量过这件事：**采信模型自报版本，4.9% 的决策放过了不安全写入；版本由运行时持有，是 0。**
+
+修法是把「读数」从「陈述」里拆出来：
+
+```python
+@dataclass
+class WriteRequest:
+    expected_version: int              # what the caller says it saw
+    held_version: int | None = None    # what the runtime read when the person agreed
+
+    @property
+    def version_checked(self) -> int:
+        return self.expected_version if self.held_version is None else self.held_version
+```
+
+三条规则（工单、报销单、预订）改读 `version_checked`，运行时在**用户确认那一刻**读一次记录并把版本留住，
+通过 `export_state()` 跨进程带走；提交时再核一次：模型报的和运行时读的不一致，直接按 `RULE-VERSION-MATCH` 拒绝，
+并在 trace 里留一条 `stale_proposal`（带上 held 和 submitted 两个数字）。
+写完之后 `_clear_confirmation()` 同时释放读数——**一次批准只覆盖一个版本**。
+
+有几个设计选择值得记下来：
+
+- **留在确认时刻，不是提交时刻**。提交时再读一次是没用的：那时候记录已经是新的了，读到的永远是「当前」。
+  守卫保护的是「人看到的那个状态」，所以读数必须和人点头的瞬间绑定。
+- **守卫放在 `RULE-CONFIRMED-PROPOSAL` 之后**。先问「这是不是人批准的那个提案」，再问「提案过时了没有」，
+  报错才对得上人做错了什么；顺序反过来，一个改了参数又用了旧版本号的提交会得到「版本过期」，掩盖真正的问题。
+- **`held_version is None` 时退回旧行为**。`scripts/check_tasks.py` 这类直接调 `apply_change` 的工具不经过运行时，
+  它们手里的 `expected_version` 就是它自己的读数，退回旧语义是对的；强行要求 held 只会让这些工具全部失效。
+
+新加的 `tests/test_held_version.py` 六条里，最关键的是第 2 条**对照组**：同样的记录、同样的请求，只把 held 去掉，
+写入就落地了（`status == "provisioning"`，1 条 change）。这就是 ShiftGuard 要消除的那一次写。
+另外做了一次负向对照：把 `version_checked` 猴子补丁回 `expected_version` 再跑，输出
+`with the model-owned number, held=3 and sent=4 -> True`、`changes: 1`——证明测试测的正是这条，
+而不是「反正都拒了」。
+
+教训：**一个校验只有在「被校验的东西不是被校验者提供的」时才是校验**。
+版本号、时间戳、幂等键、权限声明，只要入口是模型给的，那些守卫都只是提示词的一部分。
+
+### 2.23 从 wheel 装一次，才发现所有路径都是「仓库里才好用」
+
+M3 做完打包之后，我一直没有真的从 wheel 装一次——这台机器当时没网，
+`tests/test_packaging.py` 只验证了「清单写了什么」。网络恢复后第一次 `pip wheel .` 加 `pip install` 就暴露了问题：
+
+```
+FileNotFoundError: [Errno 2] No such file or directory:
+  'C:\\tmp\\_venvtest\\Lib\\fixtures\\desk_base.json'
+```
+
+根因是一行看起来很合理的代码：`PROJECT_ROOT = Path(__file__).resolve().parents[2]`。
+在 checkout 里它是仓库根；在 site-packages 里它是 `Lib/`——一个**格式正确、指向空气**的路径。
+任务文件里写的 `fixtures/desk_base.json` 也不是「相对当前目录」，而是「相对发布它的那个仓库」。
+
+三处一起改：
+
+- `config._project_root()`：`AGENTOPS_HOME` > 仓库根（存在 `fixtures/` 才算）> 当前工作目录。
+  装好的包猜不出数据目录，那就用它所在的目录，而不是编一个。
+- `tasks.fixture_path(task, *bases)`：绝对路径直用；否则按 bases 顺序找第一个存在的；
+  都不存在时返回第一个候选——**留一个能读的报错，比留一个 KeyError 有价值**。
+- `tasks.fixture_bases(tasks_path)`：从任务文件往上找四层。
+  这一步是被第二次失败逼出来的：只找「任务文件旁边」时，仓库里 `fixtures/tasks_kickoff.json` 会得到
+  `fixtures/fixtures/desk_base.json`。一个 `tasks.json` 放在 bundle 顶层、放在 `fixtures/` 里、
+  或放在本仓库的 `fixtures/` 里，都是合理的形状，往上走四层三种都能覆盖。
+
+顺带把「`--tasks` 写错」也改成了明确的话：`找不到任务文件：<路径>`，说明从仓库目录运行或换 `--tasks`，
+退出码 2，**不写报告**（§2.17 的同一条规矩）。
+
+验收这次是在仓库外做的：venv 装 wheel → 从 `/c/tmp` 跑 `agentops-harness eval --tasks <仓库里的任务文件>` → 通过；
+再造一个只含 `fixtures/` 的自包含 bundle，从 bundle 外跑 → 也通过。
+
+教训：**「能打包」和「装完了能用」是两件事，中间隔着一个只有装过才知道的路径问题**。
+契约测试能证明清单和版本号对得上，证明不了 `Path(__file__).parents[2]` 在别人机器上指向哪里。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，

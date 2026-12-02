@@ -22,7 +22,7 @@ from .llm import OpenAICompatClient
 from .runtime import AgentRuntime, RunOutcome, TraceStep
 from .scripted_runner import PendingAwareScriptedClient, attach_issued_hook
 from .store import Store
-from .tasks import load_tasks
+from .tasks import fixture_path, load_tasks
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # Overridable so tests never write into the same folder a demo reads from.
@@ -166,7 +166,7 @@ def start_run(body: RunIn) -> dict:
     run_id = f"run_{uuid.uuid4().hex[:10]}"
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     store = _open(run_id)
-    store.load_fixture(PROJECT_ROOT / task.fixture, reset=True)
+    store.load_fixture(fixture_path(task, PROJECT_ROOT), reset=True)
     settings = load_settings()
     client = _make_client(task, body.mode)
     runtime = AgentRuntime(store, client, task, group=group, run_id=run_id, durable=True)

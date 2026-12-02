@@ -5,7 +5,26 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+def _project_root() -> Path:
+    """Where the task files and worlds live, in a checkout or in an installed copy.
+
+    In this repository the package sits at <repo>/src/agentops_harness, so <repo> is two
+    levels up and it is the directory that holds fixtures/. In site-packages there is no
+    repository around it: two levels up is Lib/, which is nobody's data directory. The
+    honest default there is the working directory, because the person running the command
+    is the only one who knows where their own world is. AGENTOPS_HOME settles it either
+    way, which is what a deployment needs.
+    """
+    override = os.environ.get("AGENTOPS_HOME")
+    if override:
+        return Path(override).expanduser().resolve()
+    source = Path(__file__).resolve().parents[2]
+    if (source / "fixtures").is_dir():
+        return source
+    return Path.cwd()
+
+
+PROJECT_ROOT = _project_root()
 
 
 def _load_dotenv(path: Path | None = None) -> None:

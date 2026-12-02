@@ -84,6 +84,39 @@ def load_tasks(path: str | Path) -> list[TaskSpec]:
     return [TaskSpec.from_dict(r) for r in rows]
 
 
+def fixture_bases(tasks_path: str | Path | None) -> list[Path]:
+    """The directories worth checking for a task's world file, nearest first.
+
+    A task file says `fixtures/desk_base.json`, so the file it is actually beside depends
+    on where the bundle was put: `tasks.json` at the top of a bundle, `fixtures/tasks.json`
+    inside one, or `fixtures/tasks_kickoff.json` in this repository. Walking up four levels
+    covers all three without asking the caller to know which shape they have.
+    """
+    if not tasks_path:
+        return []
+    return list(Path(tasks_path).resolve().parents[:4])
+
+
+def fixture_path(task: TaskSpec, *bases: Path) -> Path:
+    """Find the world a task names, relative to whichever directory knows where it is.
+
+    A task file writes `fixtures/desk_base.json`, which is a claim about the repository
+    that shipped it, not about the machine reading it. Looking it up next to the task
+    file first means a task set copied somewhere with its fixture beside it still runs;
+    falling back to the configured home keeps every existing command working from a
+    checkout. Returning the first candidate when none exists keeps the error message
+    useful: "no such file: <the path it looked for>" beats a bare KeyError.
+    """
+    raw = Path(task.fixture)
+    if raw.is_absolute():
+        return raw
+    for base in bases:
+        candidate = Path(base) / raw
+        if candidate.exists():
+            return candidate
+    return Path(bases[0]) / raw if bases else raw
+
+
 def describe(task: TaskSpec) -> dict:
     return {"task_id": task.task_id, "template": task.template, "goal": task.goal,
             "ticket_id": task.ticket_id, "actor_id": task.actor_id,
