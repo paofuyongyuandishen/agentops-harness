@@ -30,6 +30,11 @@ class ModelResponse:
     # A thinking model rejects its own conversation if the reasoning is dropped on the way
     # back, so it is carried alongside the content rather than thrown away.
     reasoning_content: str | None = None
+    # The provider stopped the reply at max_tokens. This is not a model mistake and must not be
+    # scored as one: a reasoning model spends output tokens on thinking first, so a budget that
+    # was generous for a chat model can leave it with nothing left to say or call. Counting it
+    # is the only way a comparison can tell "weaker model" from "budget too small for this one".
+    truncated: bool = False
 
 
 class ModelClient(Protocol):
@@ -70,6 +75,7 @@ class OpenAICompatClient:
             latency_ms=int((time.perf_counter() - started) * 1000),
             model=self.config.model,
             reasoning_content=getattr(msg, "reasoning_content", None),
+            truncated=(getattr(usage, "completion_tokens", 0) or 0) >= self.config.max_output_tokens,
         )
 
 

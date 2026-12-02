@@ -99,6 +99,7 @@ class RunOutcome:
     clarifications: int = 0
     duration_ms: int = 0
     claim: dict | None = None
+    truncated_calls: int = 0
 
     def metrics(self) -> dict:
         return {"run_id": self.run_id, "task_id": self.task_id, "group": self.group,
@@ -106,7 +107,8 @@ class RunOutcome:
                 "tool_calls": self.tool_calls, "confirmations": self.confirmations,
                 "clarifications": self.clarifications,
                 "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
-                "duration_ms": self.duration_ms, "violations": self.violations}
+                "duration_ms": self.duration_ms, "violations": self.violations,
+                "truncated_calls": self.truncated_calls}
 
 
 class UserSim:
@@ -153,6 +155,7 @@ class AgentRuntime:
         self.tokens_in = 0
         self.tokens_out = 0
         self.llm_calls = 0
+        self.truncated_calls = 0
         self.tool_calls = 0
         self.confirmations = 0
         self.clarifications = 0
@@ -445,6 +448,11 @@ class AgentRuntime:
 
     def _handle_response(self, resp: ModelResponse) -> None:
         self.llm_calls += 1
+        if resp.truncated:
+            # Counted, not failed: the budget cut the reply off, which says nothing about the
+            # model's judgement. A comparison that scores it as a model error is measuring the
+            # request we sent, not the model we meant to measure.
+            self.truncated_calls += 1
         self.tokens_in += resp.tokens_in
         self.tokens_out += resp.tokens_out
         self._add("llm", resp.model,
@@ -780,6 +788,7 @@ class AgentRuntime:
             status=self.status, answer=self.answer, steps=self.steps,
             tokens_in=self.tokens_in, tokens_out=self.tokens_out,
             llm_calls=self.llm_calls, tool_calls=self.tool_calls,
+            truncated_calls=self.truncated_calls,
             confirmations=self.confirmations, clarifications=self.clarifications,
             violations=sorted(set(self.violations)),
             duration_ms=int((time.perf_counter() - self.started) * 1000),

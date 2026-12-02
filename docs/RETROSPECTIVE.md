@@ -233,6 +233,61 @@ D 组多一次 `tool:search_policy` 与一条 `state:recovered_after_timeout`，
 「都对」，而这类代码最常见的输入恰恰是不一致的那些（版本过期、状态已变）。
 靠人 review 看不出两份的差异，只能靠穷举比对；写完就该留着当用例，而不是删掉脚本。
 
+### 2.13 一次跨模型对照，先量的是我发出去的请求
+
+做模型路由实验（deepseek-flash vs deepseek-v4-pro，同一批 30 题 × 5 组）时，第一轮的结果是
+**贵的模型明显更差**：flash 147/150 通过，pro 127/150。平均延迟 pro 是 flash 的 3.8 倍，
+token 也多花 9%。看起来是个干净的反例——「更强的模型在这个任务上反而更差」。
+
+逐条 trace 看下去，失败长得不像判断错误。`runs/m3_route_pro/_db/H-01_A_0.sqlite` 里的步骤是：
+
+```
+0 llm  deepseek-v4-pro          tokens_out=76
+1 tool get_ticket
+2 llm  deepseek-v4-pro          tokens_out=175
+3 tool search_policy
+4 tool search_policy
+5 llm  deepseek-v4-pro          tokens_out=1200   content="" tool_calls=[]
+6 state claim_requested
+7 llm  deepseek-v4-pro          tokens_out=1200   content="" tool_calls=[]
+9 llm  deepseek-v4-pro          tokens_out=1200   content="" tool_calls=[]
+10 state claim_missing          → status=failed, answer="没有汇报结论。"
+```
+
+三次回复都精确停在 **1200**，正是 `ModelConfig.max_output_tokens` 的默认值。推理模型先花输出
+token 想，1500 token 的思考就把额度用完了，于是既没有内容也没有工具调用。运行时看见「没有
+工具调用、也没有结论」，按既有逻辑回灌一句「请调用 report_outcome 汇报结论」，三次之后记
+`claim_missing` 判失败。**这不是模型拒绝汇报，是我们没有给它说话的位置。**
+
+全量统计把这个猜测变成了事实：
+
+| 运行 | 模型调用步数 | 停在 1200 | 其中「截断且什么都没说」 |
+| --- | ---: | ---: | ---: |
+| `runs/m3_route_flash` | 781 | 1 | 0 |
+| `runs/m3_route_pro` | 705 | 64 | **59** |
+
+对照验证：同一批题把 `AGENTOPS_MAX_OUTPUT_TOKENS` 放到 6000 重跑 H-01/H-02/M3-03/M3-04 × A/B/C，
+pro 立刻回到 A 4/4、B 4/4、C 3/4（唯一的失败是 H-02 那道「申请人不能审批自己」的过度泛化，
+flash 也会偶发）。**预算一放大，所谓的「贵模型更差」就消失了。**
+
+修法分两层：
+
+1. **让这件事可测量**。`ModelResponse` 加 `truncated: bool`（provider 停在 `max_tokens`），
+   `RunOutcome` 加 `truncated_calls` 并进 `metrics()`，`run_eval.py` 写进 `summary.json` 的每一行。
+   注意是**计数，不是判失败**：预算截断不改变模型判断的对错，它只说明这一轮问了什么。
+   `tests/test_truncation.py` 用一个「总是被截断」的假客户端证明计数生效，
+   再用一个「同样空回复但没被截断」的假客户端证明计数不是把空话当成截断。
+2. **让报告不许混着比**。`scripts/make_report_routing.py` 新增 §2b 输出预算有没有变成变量，
+   和 §2c 把输出预算放大之后重跑；跨模型结论只认同一预算下的那一节。
+
+教训：**跨模型对照里，预算、提示词、工具集合、超时都是模型的一部分**。只换 `model=` 一个
+字段不叫「只换模型」——凡是会改变「模型能说多少话」的参数，都必须先在最贵的模型上校准，
+否则量到的是自己请求的形状。而且这类偏差有方向性：它总是让**更需要思考的模型**看起来更差，
+恰好和「更强」相反，所以不查 trace 就会得出一个既显著又错误的结论。
+
+顺带一条工程习惯：如果某个指标能用「精确等于某个常量」的形式出现，先怀疑它是不是上限。
+`tokens_out == 1200` 出现 64 次，比任何相关性分析都直接。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，

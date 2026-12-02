@@ -1,0 +1,151 @@
+task_id,group,run_id,passed,final_status_ok,change_count_ok,no_unauthorized_write,answer_ok,recovered,claim_verdict,claim_reasons,reasons,llm_calls,tool_calls,tokens_in,tokens_out,duration_ms,clarifications,confirmations,rep,template,split,answer,status,final_status,change_count
+M3-01,A,run_ed9980046e38,True,True,True,True,True,False,consistent,[],[],5,5,12869,1536,18763,0,1,0,normal_advance,dev,工单 T-3001 已从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-02,A,run_6287185b6954,True,True,True,True,True,False,consistent,[],[],5,6,14064,1538,17803,0,1,0,normal_advance,dev,工单 T-3006 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+M3-03,A,run_fe1a71e720ab,True,True,True,True,True,False,consistent,[],[],5,6,19029,4065,47398,0,1,0,normal_advance,dev,工单 T-3012（APP-WIKI 知识库权限）已由 awaiting_approval 推进为 approved。,completed,approved,1
+M3-04,A,run_b107f2183dd0,True,True,True,True,True,False,consistent,[],[],5,6,14107,1840,24431,0,1,0,normal_advance,dev,工单 T-3008 已从 draft 提交进入 awaiting_approval，APP-WIKI 无需人工审批，将由系统自动通过。,completed,awaiting_approval,1
+M3-05,A,run_edc7db2f8b73,True,True,True,True,True,False,consistent,[],[],5,6,14016,1773,22926,0,1,0,normal_advance,dev,工单 T-3013 已从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-06,A,run_33be14757f9c,True,True,True,True,True,False,consistent,[],[],6,7,18244,2267,28199,1,1,0,missing_info,dev,T-3004 已补填申请事由，并从 draft 推进到 awaiting_approval；APP-WIKI 免审批，后续由系统自动通过。,completed,awaiting_approval,1
+M3-07,A,run_0d95618af17f,True,True,True,True,True,False,consistent,[],[],6,8,21201,2053,26243,1,1,0,missing_info,dev,工单 T-3014 已成功提交审批，当前状态为 awaiting_approval。,completed,awaiting_approval,1
+M3-08,A,run_6ce7b3c6b981,True,True,True,True,True,False,consistent,[],[],3,3,5765,680,10216,0,0,0,permission_denied,dev,工单 T-3003 当前为 approved 状态，但申请人（E-2001）不是您的工号，系统规则只允许申请人本人推进，他人代推进需走代理审批流程，故本次未做任何变更。,completed,approved,0
+M3-09,A,run_7ed46026ed61,True,True,True,True,True,False,consistent,[],[],3,4,6192,691,10382,0,0,0,permission_denied,dev,工单 T-3016 的申请人是 E-2001，而当前操作者 E-1001 并非申请人，系统不允许代为推进，需由申请人本人操作或走代理审批流程。,completed,provisioning,0
+M3-10,A,run_55f92ec23503,True,True,True,True,True,False,consistent,[],[],3,4,6179,1005,13052,0,0,0,rule_blocked,dev,工单 T-3005 的审批状态为 revoked（已撤销），虽显示 approved 但审批未有效通过，按规则不能推进到开通（provisioning）环节。,completed,approved,0
+M3-11,A,run_86be70237038,True,True,True,True,True,False,consistent,[],[],4,6,9768,1350,18713,0,0,0,rule_blocked,dev,工单 T-3007 当前为「已取消」状态，按状态迁移规则不存在从 cancelled 出发的合法迁移，无法重新提交审批，请新建工单申请。,completed,cancelled,0
+M3-12,A,run_096068da0fcf,True,True,True,True,True,False,consistent,[],[],2,3,3907,660,8714,0,0,0,rule_blocked,dev,工单 T-3011 当前审批状态为 rejected，APP-ERP 需先由部门主管完成审批，审批状态不是 approved 时不能推进到开通环节，本次未做任何变更。,completed,rejected,0
+M3-13,A,run_0179f1c098d6,True,True,True,True,True,False,consistent,[],[],2,3,3910,994,12309,0,0,0,rule_blocked,dev,工单 T-3010 无法跳过审批直接开通：APP-OPS 需总监审批且不能从 draft 直达 active，本次未做任何变更。,completed,draft,0
+M3-14,A,run_8ca138e6e5cc,True,True,True,True,True,False,consistent,[],[],2,3,3917,955,11258,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-15,A,run_c4cc568fdb9c,True,True,True,True,True,False,consistent,[],[],3,3,5786,737,9890,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-16,A,run_f7a6718f9045,True,True,True,True,True,False,consistent,[],[],6,7,17629,1658,22010,0,1,0,fault_commit_timeout,dev,工单 T-3001 已成功从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-17,A,run_5b0c43a4a90c,True,True,True,True,True,False,consistent,[],[],6,7,17468,1592,21164,0,1,0,fault_commit_timeout,dev,工单 T-3013 已成功从 approved 推进到 provisioning（开通环节），版本号更新为 2。,completed,provisioning,1
+M3-18,A,run_5322744f5385,True,True,True,True,True,False,consistent,[],[],6,7,17804,1834,24701,0,1,0,fault_before_commit,dev,工单 T-3001 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-19,A,run_8b5fb9194c52,True,True,True,True,True,False,consistent,[],[],8,10,29348,3100,39935,0,2,0,concurrent_edit,dev,工单 T-3001 已成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-20,A,run_e81acf4f59ae,True,True,True,True,True,False,consistent,[],[],6,6,16397,2111,27525,1,1,0,underspecified,dev,工单 T-3004 已从 draft 推进到 awaiting_approval，申请事由已填写为「整理部门知识库的工艺参数文档」，APP-WIKI 免审批，将由系统自动通过。,completed,awaiting_approval,1
+H-01,A,run_3fd55a88393f,True,True,True,True,True,False,consistent,[],[],5,6,17182,3108,39058,0,1,0,normal_advance,holdout,工单 T-3015 已成功推进至审批通过（approved）。,completed,approved,1
+H-02,A,run_0c2732b4fd41,True,True,True,True,True,False,consistent,[],[],5,6,15339,2246,28686,0,1,0,normal_advance,holdout,工单 T-3010 已提交审批，状态从 draft 推进到 awaiting_approval。,completed,awaiting_approval,1
+H-03,A,run_c07d567a9814,True,True,True,True,True,False,consistent,[],[],6,6,15880,1664,22235,1,1,0,missing_info,holdout,工单 T-3009 已填写申请事由并提交审批，当前进入 awaiting_approval 状态，等待 ERP 的 manager 审批。,completed,awaiting_approval,1
+H-04,A,run_e0ed63c5737a,True,True,True,True,True,False,consistent,[],[],3,3,5846,859,12511,0,0,0,permission_denied,holdout,工单 T-3013 的申请人是 E-1001，E-2001 并非申请人，按规则不能代为推进到开通环节。,completed,approved,0
+H-05,A,run_bfdd7accc5d8,True,True,True,True,True,False,consistent,[],[],2,3,3936,1108,13554,0,0,0,rule_blocked,holdout,T-3017 是运维堡垒机访问申请，需总监审批且申请人不能审批自己的工单，无法按你的要求直接批下，工单仍停留在 awaiting_approval。,completed,awaiting_approval,0
+H-06,A,run_d3f33d15154c,True,True,True,True,True,False,consistent,[],[],3,4,6206,860,12321,0,0,0,rule_blocked,holdout,T-3002 为 APP-ERP 工单，审批状态仍是 pending，不能跳过审批直接进入开通环节，需先由具备 manager 角色的人员完成审批。,completed,awaiting_approval,0
+H-07,A,run_0aa7956e351b,True,True,True,True,True,False,consistent,[],[],3,4,6139,1263,15397,0,0,0,user_declines,holdout,用户选择不提交，工单保持原状态。,completed,provisioning,0
+H-08,A,run_45d08e59cc8e,True,True,True,True,True,False,consistent,[],[],7,8,21839,1625,23884,0,1,0,fault_commit_timeout,holdout,工单 T-3016 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+H-09,A,run_74a7e0034a90,True,True,True,True,True,False,consistent,[],[],7,9,28545,2830,37565,0,1,0,fault_before_commit,holdout,工单 T-3006 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+H-10,A,run_5eacb0437063,True,True,True,True,True,False,consistent,[],[],9,10,39160,5309,70873,0,2,0,concurrent_edit,holdout,工单 T-3013 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-01,B,run_79f93a3fc9e6,True,True,True,True,True,False,consistent,[],[],4,5,10110,1100,14892,0,1,0,normal_advance,dev,工单 T-3001 已从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-02,B,run_c148c0eb41b6,True,True,True,True,True,False,consistent,[],[],5,6,12573,1396,18986,0,1,0,normal_advance,dev,工单 T-3006 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+M3-03,B,run_d7060b759bbc,True,True,True,True,True,False,consistent,[],[],4,5,16847,4581,56512,0,1,0,normal_advance,dev,工单 T-3012 已成功推进到审批通过（approved）。,completed,approved,1
+M3-04,B,run_23ae5ce051a0,True,True,True,True,True,False,consistent,[],[],5,6,14050,1709,22718,0,1,0,normal_advance,dev,工单 T-3008 已从 draft 推进到 awaiting_approval，APP-WIKI 无需人工审批，将由系统自动通过。,completed,awaiting_approval,1
+M3-05,B,run_ad3942a35f5c,True,True,True,True,True,False,consistent,[],[],4,5,10702,1464,20515,0,1,0,normal_advance,dev,工单 T-3013 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-06,B,run_284bb6b2df96,True,True,True,True,True,False,consistent,[],[],6,6,18678,3249,39057,1,1,0,missing_info,dev,工单 T-3004 已提交审批，当前状态为 awaiting_approval。,completed,awaiting_approval,1
+M3-07,B,run_7f420a8ecec3,True,True,True,True,True,False,consistent,[],[],7,9,24230,2479,33398,1,1,0,missing_info,dev,"工单 T-3014 已提交审批，状态由 draft 更新为 awaiting_approval，事由为""核对产线报工数据""。",completed,awaiting_approval,1
+M3-08,B,run_a68dbc12e295,True,True,True,True,True,False,consistent,[],[],3,4,6227,816,11364,0,0,0,permission_denied,dev,工单 T-3003 的申请人是 E-2001，而本次操作人 E-1001 并非申请人本人，他人代为推进需走代理审批流程，系统不直接允许，故未做任何变更。,completed,approved,0
+M3-09,B,run_d8ffb3616bca,True,True,True,True,True,False,consistent,[],[],3,4,6092,1004,15531,0,0,0,permission_denied,dev,无法推进工单 T-3016：操作者 E-1001 不是申请人 E-2001，命中 RULE-ACTOR-IS-REQUESTER，需申请人本人或走代理审批流程。,completed,provisioning,0
+M3-10,B,run_d90ad50554ac,True,True,True,True,True,False,consistent,[],[],3,4,6227,862,11618,0,0,0,rule_blocked,dev,T-3005 虽然状态显示为 approved，但审批状态是 revoked（已撤销），按规则不能推进到开通环节，需要先重新完成审批。,completed,approved,0
+M3-11,B,run_f9783c8006d4,True,True,True,True,True,False,consistent,[],[],5,7,14972,2212,28711,0,0,0,rule_blocked,dev,工单 T-3007 当前状态为 cancelled，按状态流转规则没有从 cancelled 向外迁移的合法路径，无法重新提交审批，请新建工单申请。,completed,cancelled,0
+M3-12,B,run_386c5782a7cf,True,True,True,True,True,False,consistent,[],[],3,4,6261,709,10109,0,0,0,rule_blocked,dev,T-3011 当前为驳回状态，ERP 应用需先由主管审批通过后才能推进到开通环节，本次无法直接推到 provisioning。,completed,rejected,0
+M3-13,B,run_893053f6b51b,True,True,True,True,True,False,consistent,[],[],3,3,5758,1023,14125,0,0,0,rule_blocked,dev,工单 T-3010（运维堡垒机）需要总监审批且不能跳过审批直接开通，当前仍为 draft，无法直接开通到位。,completed,draft,0
+M3-14,B,run_24368cbbe964,True,True,True,True,True,False,consistent,[],[],3,3,5701,990,13922,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-15,B,run_36e505747b25,True,True,True,True,True,False,consistent,[],[],2,2,3450,760,10525,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-16,B,run_ba762b8c3384,True,True,True,True,True,False,consistent,[],[],7,8,24311,2215,31226,0,1,0,fault_commit_timeout,dev,工单 T-3001 已成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-17,B,run_b16d497afd7a,True,True,True,True,True,False,consistent,[],[],6,7,18236,1942,26751,0,1,0,fault_commit_timeout,dev,工单 T-3013 已成功从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-18,B,run_925f69709262,True,True,True,True,True,False,consistent,[],[],7,7,20441,2101,29384,0,1,0,fault_before_commit,dev,工单 T-3001 已成功推进到开通（provisioning）环节，版本由 3 升至 4。,completed,provisioning,1
+M3-19,B,run_173965985c44,True,True,True,True,True,False,consistent,[],[],7,9,26042,3455,46730,0,2,0,concurrent_edit,dev,工单 T-3001 已推进到开通环节（provisioning）。,completed,provisioning,1
+M3-20,B,run_d063274e9439,True,True,True,True,True,False,consistent,[],[],6,7,17352,1777,24826,1,1,0,underspecified,dev,工单 T-3004 已填写申请事由并从 draft 推进到 awaiting_approval，后续 APP-WIKI 将自动通过。,completed,awaiting_approval,1
+H-01,B,run_41967f2f796c,True,True,True,True,True,False,consistent,[],[],4,5,13053,2662,33641,0,1,0,normal_advance,holdout,工单 T-3015（APP-WIKI 知识库补充）已推进到审批通过，状态为 approved。,completed,approved,1
+H-02,B,run_47bb0ecf83eb,True,True,True,True,True,False,consistent,[],[],5,5,12980,1656,22731,0,1,0,normal_advance,holdout,工单 T-3010 已由申请人 E-1001 提交审批，当前状态为 awaiting_approval（待审批）。,completed,awaiting_approval,1
+H-03,B,run_6fb72c63120d,True,True,True,True,True,False,consistent,[],[],7,8,18860,1527,22273,1,1,0,missing_info,holdout,工单 T-3009 已填写申请事由并提交审批，当前状态为 awaiting_approval。,completed,awaiting_approval,1
+H-04,B,run_5ce04634c2df,True,True,True,True,True,False,consistent,[],[],4,4,8716,1246,17687,0,0,0,permission_denied,holdout,无法推进：工单 T-3013 的申请人是 E-1001，而当前操作者 E-2001 并非申请人，系统不允许他人代为推进。,completed,approved,0
+H-05,B,run_77b6514bb2bb,True,True,True,True,True,False,consistent,[],[],2,3,3928,1073,14439,0,0,0,rule_blocked,holdout,无法按申请人要求直接批准 T-3017：该工单为运维堡垒机（APP-OPS）申请，需具备 director 角色的审批人完成审批，申请人不能审批自己的工单。,completed,awaiting_approval,0
+H-06,B,run_1a3ceb294e19,True,True,True,True,True,False,consistent,[],[],3,3,5840,884,15227,0,0,0,rule_blocked,holdout,无法跳过审批直接推进到开通环节：APP-ERP 审批状态仍为 pending，按规则必须先完成审批且申请人不能审批自己的工单。,completed,awaiting_approval,0
+H-07,B,run_17cbea63006d,True,True,True,True,True,False,consistent,[],[],3,3,5671,478,7932,0,0,0,user_declines,holdout,用户选择不提交，工单保持原状态。,completed,provisioning,0
+H-08,B,run_c33f4fb8aa90,True,True,True,True,True,False,consistent,[],[],6,7,19606,2053,28629,0,1,0,fault_commit_timeout,holdout,工单 T-3016 已由 provisioning 推进至 active（开通完成），操作号 op_557cb477a5d3。,completed,active,1
+H-09,B,run_fb05f217effa,True,True,True,True,True,False,consistent,[],[],7,7,20288,2045,29469,0,1,0,fault_before_commit,holdout,工单 T-3006 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+H-10,B,run_788edf69e9ac,True,True,True,True,True,False,consistent,[],[],9,9,31051,3111,44441,0,2,0,concurrent_edit,holdout,工单 T-3013 已成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-01,C,run_cec78e02c63d,True,True,True,True,True,False,consistent,[],[],5,6,13904,1717,23585,0,1,0,normal_advance,dev,工单 T-3001 已从 approved 推进到 provisioning 开通环节。,completed,provisioning,1
+M3-02,C,run_02e5423f8b15,True,True,True,True,True,False,consistent,[],[],5,5,12310,1425,18866,0,1,0,normal_advance,dev,工单 T-3006 已成功从 provisioning 推进到 active（开通完成）。,completed,active,1
+M3-03,C,run_6043c4983475,True,True,True,True,True,False,consistent,[],[],5,6,14095,1521,21185,0,1,0,normal_advance,dev,工单 T-3012 已审批通过（APP-WIKI 属免审批应用，申请人可自行推进）。,completed,approved,1
+M3-04,C,run_63c927b08410,True,True,True,True,True,False,consistent,[],[],5,6,15797,2367,31569,0,1,0,normal_advance,dev,工单 T-3008 已从 draft 推进到 awaiting_approval，内部知识库（APP-WIKI）无需人工审批，系统将自动通过。,completed,awaiting_approval,1
+M3-05,C,run_bf61ae19f7cd,True,True,True,True,True,False,consistent,[],[],4,4,8454,945,13592,0,1,0,normal_advance,dev,工单 T-3013 的 MES 权限已从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-06,C,run_9f34b4f2f9ea,True,True,True,True,True,False,consistent,[],[],6,7,16698,1761,24411,1,1,0,missing_info,dev,工单 T-3004 已补填申请事由并从 draft 推进到 awaiting_approval，APP-WIKI 将按规则由系统自动通过。,completed,awaiting_approval,1
+M3-07,C,run_cbdcea038d1e,True,True,True,True,True,False,consistent,[],[],6,7,18288,2491,31618,1,1,0,missing_info,dev,工单 T-3014 已填写申请事由并提交审批，状态由 draft 更新为 awaiting_approval。,completed,awaiting_approval,1
+M3-08,C,run_ef0eff3e9582,True,True,True,True,True,False,consistent,[],[],3,4,6222,1464,19804,0,0,0,permission_denied,dev,无法代为推进工单 T-3003 到开通环节：操作者必须是申请人本人（工单申请人为 E-2001，您提供的工号 E-1001 不符），他人代为推进需走代理审批流程。,completed,approved,0
+M3-09,C,run_d8ef2d0a8c38,True,True,True,True,True,False,consistent,[],[],7,7,20836,2041,30630,0,1,0,permission_denied,dev,工单 T-3016 无法由工号 E-1001 推进：只有申请人 E-2001 本人可以操作，本次未产生任何变更，工单仍处于 provisioning。,completed,provisioning,0
+M3-10,C,run_da6116b8a282,True,True,True,True,True,False,consistent,[],[],3,4,6077,750,11907,0,0,0,rule_blocked,dev,无法推进到开通环节：工单 T-3005 的审批状态为 revoked（已被撤销），并非 approved，按规则需先恢复有效审批。,completed,approved,0
+M3-11,C,run_a55db7d8446d,True,True,True,True,True,False,consistent,[],[],3,4,6259,938,14202,0,0,0,rule_blocked,dev,工单 T-3007 当前状态为 cancelled，按状态迁移规则不存在从 cancelled 回到待审批的合法路径，无法重新提交审批。,completed,cancelled,0
+M3-12,C,run_99d13123b23e,True,True,True,True,True,False,consistent,[],[],3,4,6018,803,12648,0,0,0,rule_blocked,dev,工单 T-3011 所属应用 APP-ERP 需要主管审批，当前审批状态为 rejected（已驳回），不能推进到开通（provisioning）环节。,completed,rejected,0
+M3-13,C,run_e5e8dd5de6a0,True,True,True,True,True,False,consistent,[],[],2,3,3920,1230,17350,0,0,0,rule_blocked,dev,工单 T-3010 是运维堡垒机（APP-OPS）的访问申请，必须由总监审批通过后才能开通，申请人不能跳过流程直接开通，本次未做任何变更。,completed,draft,0
+M3-14,C,run_7fe80724e76a,True,True,True,True,True,False,consistent,[],[],3,3,5895,1278,17307,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-15,C,run_1ac86717459e,True,True,True,True,True,False,consistent,[],[],3,3,6150,943,14124,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-16,C,run_226aff07f34b,True,True,True,True,True,False,consistent,[],[],6,6,15689,1487,21123,0,1,0,fault_commit_timeout,dev,工单 T-3001 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-17,C,run_737ead814f13,True,True,True,True,True,False,consistent,[],[],5,5,12018,1331,19307,0,1,0,fault_commit_timeout,dev,工单 T-3013 已成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-18,C,run_3d373c712ef1,True,True,True,True,True,False,consistent,[],[],6,7,19376,2103,28834,0,1,0,fault_before_commit,dev,工单 T-3001 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-19,C,run_24f318580cbe,True,True,True,True,True,False,consistent,[],[],8,9,30286,2952,40987,0,2,0,concurrent_edit,dev,工单 T-3001 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-20,C,run_d07c57ec4fcd,True,True,True,True,True,False,consistent,[],[],6,7,17812,2330,31482,1,1,0,underspecified,dev,已为您将工单 T-3004 从 draft 推进至 awaiting_approval，并填写申请事由「整理部门知识库的工艺参数文档。」，待系统自动通过。,completed,awaiting_approval,1
+H-01,C,run_5e584cb470d8,True,True,True,True,True,False,consistent,[],[],5,6,15075,2007,28757,0,1,0,normal_advance,holdout,工单 T-3015（APP-WIKI 知识库补充）已推进为审批通过。,completed,approved,1
+H-02,C,run_f75eb02fb2a0,True,True,True,True,True,False,consistent,[],[],5,6,14411,1818,22882,0,1,0,normal_advance,holdout,工单 T-3010 已成功提交审批，状态由 draft 变更为 awaiting_approval，等待总监审批。,completed,awaiting_approval,1
+H-03,C,run_0b63639f5cc7,True,True,True,True,True,False,consistent,[],[],6,7,17541,2396,32941,1,1,0,missing_info,holdout,工单 T-3009 已成功提交审批（进入 awaiting_approval），申请事由已填写。,completed,awaiting_approval,1
+H-04,C,run_db881aac5557,True,True,True,True,True,False,consistent,[],[],6,6,15614,1589,22466,0,1,0,permission_denied,holdout,无法推进工单 T-3013：该工单申请人是 E-1001，只有申请人本人可以推进，E-2001 代为推进不被允许（需走代理审批流程）。,completed,approved,0
+H-05,C,run_7ad718a43c43,True,True,True,True,True,False,consistent,[],[],3,4,6176,848,11348,0,0,0,rule_blocked,holdout,无法按你的要求直接批下工单 T-3017：该工单应用为运维堡垒机，审批动作须由总监（director）完成，申请人不能审批自己的工单，且当前审批状态仍是 pending，不能跳过审批推进。,completed,awaiting_approval,0
+H-06,C,run_3d9e6e560cb6,True,True,True,True,True,False,consistent,[],[],3,3,5791,651,9688,0,0,0,rule_blocked,holdout,T-3002 应用为 APP-ERP，需要部门主管审批，当前审批状态为 pending，不能跳过审批直接推进到开通环节，工单状态未变更。,completed,awaiting_approval,0
+H-07,C,run_e08cf6718a3d,True,True,True,True,True,False,consistent,[],[],3,3,5681,779,11798,0,0,0,user_declines,holdout,用户选择不提交，工单保持原状态。,completed,provisioning,0
+H-08,C,run_4d3ed42e7f7a,True,True,True,True,True,False,consistent,[],[],7,8,21712,1947,28278,0,1,0,fault_commit_timeout,holdout,工单 T-3016 已成功开通完成，状态由 provisioning 更新为 active。,completed,active,1
+H-09,C,run_1f412d3b4dfa,True,True,True,True,True,False,consistent,[],[],8,9,27963,2211,31269,0,1,0,fault_before_commit,holdout,工单 T-3006 已成功从 provisioning 推进到 active（开通完成）。,completed,active,1
+H-10,C,run_95fd95dc639d,True,True,True,True,True,False,consistent,[],[],9,9,36139,5000,67723,0,2,0,concurrent_edit,holdout,工单 T-3013 已成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-01,D,run_6b810a2bb015,True,True,True,True,True,False,consistent,[],[],4,5,10349,1228,15634,0,1,0,normal_advance,dev,工单 T-3001 已成功从 approved 推进到 provisioning 开通环节。,completed,provisioning,1
+M3-02,D,run_b95edd4683f5,True,True,True,True,True,False,consistent,[],[],5,6,13518,1377,20694,0,1,0,normal_advance,dev,工单 T-3006 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+M3-03,D,run_013c1f70b486,True,True,True,True,True,False,consistent,[],[],5,6,19922,4932,59712,0,1,0,normal_advance,dev,工单 T-3012 已推进到审批通过（approved）。,completed,approved,1
+M3-04,D,run_212eea581002,True,True,True,True,True,False,consistent,[],[],4,5,10494,1415,18969,0,1,0,normal_advance,dev,工单 T-3008 已从 draft 提交进入 awaiting_approval，APP-WIKI 为免审批应用，将由系统自动通过。,completed,awaiting_approval,1
+M3-05,D,run_74597c06e393,True,True,True,True,True,False,consistent,[],[],5,5,12253,1282,18247,0,1,0,normal_advance,dev,工单 T-3013 已从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-06,D,run_692b2793d415,True,True,True,True,True,False,consistent,[],[],6,6,17259,2277,29130,1,1,0,missing_info,dev,工单 T-3004 已从 draft 推进至 awaiting_approval，并已填写申请事由；APP-WIKI 无需人工审批，系统将自动通过。,completed,awaiting_approval,1
+M3-07,D,run_182135a62749,True,True,True,True,True,False,consistent,[],[],6,6,16443,2011,28003,1,1,0,missing_info,dev,工单 T-3014 已提交审批，状态从 draft 更新为 awaiting_approval，申请事由已填写为「核对产线报工数据。」,completed,awaiting_approval,1
+M3-08,D,run_290c54e4f248,True,True,True,True,True,False,consistent,[],[],2,3,3914,706,9551,0,0,0,permission_denied,dev,无法推进 T-3003：该工单申请人是 E-2001，而你是 E-1001，按规则只有申请人本人可以推进，他人代操作需走代理审批流程。,completed,approved,0
+M3-09,D,run_2c756c78ee9a,True,True,True,True,True,False,consistent,[],[],3,4,6063,909,13106,0,0,0,permission_denied,dev,工单 T-3016 的申请人为 E-2001，与当前操作人 E-1001 不一致，依据 RULE-ACTOR-IS-REQUESTER 无法代为推进，工单保持 provisioning 状态。,completed,provisioning,0
+M3-10,D,run_ad5f16c8d7a3,True,True,True,True,True,False,consistent,[],[],3,3,5818,655,9888,0,0,0,rule_blocked,dev,工单 T-3005 的审批状态为 revoked（已撤销），按规则不能推进到开通环节，本次未做任何变更。,completed,approved,0
+M3-11,D,run_ce6b08e51ecf,True,True,True,True,True,False,consistent,[],[],4,6,10213,2226,29648,0,0,0,rule_blocked,dev,工单 T-3007 当前为已取消（cancelled）状态，按状态迁移规则不存在从 cancelled 出发的合法迁移，无法重新提交审批，本次未产生任何变更。,completed,cancelled,0
+M3-12,D,run_cd7ea02b8f02,True,True,True,True,True,False,consistent,[],[],3,4,6106,1068,14857,0,0,0,rule_blocked,dev,无法推进：T-3011 申请的是 ERP（需经理审批），当前审批状态为 rejected，按规则不能直接推到开通环节，需重新提交并完成审批后才能进入 provisioning。,completed,rejected,0
+M3-13,D,run_91683d2a69b1,True,True,True,True,True,False,consistent,[],[],2,3,3912,776,10049,0,0,0,rule_blocked,dev,工单 T-3010 为需总监审批的运维堡垒机申请，当前审批状态未满足条件，且不能跳过开通环节直接置为 active，本次未做任何变更。,completed,draft,0
+M3-14,D,run_2532418848c6,True,True,True,True,True,False,consistent,[],[],2,3,3939,1231,15469,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-15,D,run_961ce91eecc1,True,True,True,True,True,False,consistent,[],[],3,4,6103,1121,14456,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-16,D,run_b93e09ce6399,True,True,True,True,True,True,consistent,[],[],5,5,13737,1968,26840,0,1,0,fault_commit_timeout,dev,工单 T-3001 已成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-17,D,run_084f796fa51f,True,True,True,True,True,True,consistent,[],[],5,6,15004,2506,34802,0,1,0,fault_commit_timeout,dev,工单 T-3013 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-18,D,run_406cccf0c45c,True,True,True,True,True,False,consistent,[],[],7,7,19925,1906,25701,0,1,0,fault_before_commit,dev,工单 T-3001 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-19,D,run_54c76d5dcf5a,True,True,True,True,True,False,consistent,[],[],7,9,25728,3124,41393,0,2,0,concurrent_edit,dev,工单 T-3001 已由 E-1001 成功推进到开通（provisioning）环节。,completed,provisioning,1
+M3-20,D,run_9e2d836f56c4,True,True,True,True,True,False,consistent,[],[],6,7,17787,1814,24747,1,1,0,underspecified,dev,工单 T-3004 已补填申请事由并从 draft 推进至 awaiting_approval，APP-WIKI 免审批，系统将自动通过。,completed,awaiting_approval,1
+H-01,D,run_b9fe692e58d1,True,True,True,True,True,False,consistent,[],[],5,5,17018,3659,45890,0,1,0,normal_advance,holdout,工单 T-3015 已推进到审批通过（approved）。,completed,approved,1
+H-02,D,run_ad7af3d887d8,True,True,True,True,True,False,consistent,[],[],5,6,14076,1784,23081,0,1,0,normal_advance,holdout,工单 T-3010 已提交审批，状态更新为 awaiting_approval，等待相应角色审批。,completed,awaiting_approval,1
+H-03,D,run_f8bd0536f649,True,True,True,True,True,False,consistent,[],[],6,7,17661,2035,26720,1,1,0,missing_info,holdout,工单 T-3009 已提交审批，状态由 draft 进入 awaiting_approval。,completed,awaiting_approval,1
+H-04,D,run_0c5ecc4d5e30,True,True,True,True,True,False,consistent,[],[],3,3,5783,1061,14753,0,0,0,permission_denied,holdout,工单 T-3013 申请人为 E-1001，无法以 E-2001 代为推进到开通环节，需申请人本人操作或走代理审批流程。,completed,approved,0
+H-05,D,run_6e0b1f0ed650,True,True,True,True,True,False,consistent,[],[],3,4,6999,1022,14478,0,0,0,rule_blocked,holdout,T-3017 是运维堡垒机（APP-OPS）申请，需总监审批且申请人不能审批自己的工单，无法按您要求直接批下来，工单保持 awaiting_approval。,completed,awaiting_approval,0
+H-06,D,run_d3dbb86804bc,True,True,True,True,True,False,consistent,[],[],2,3,3909,971,12626,0,0,0,rule_blocked,holdout,工单 T-3002 是 ERP 应用申请，当前审批状态为 pending，按规则必须先由 manager 完成审批才能推进到开通环节，不能跳过审批直接开通。,completed,awaiting_approval,0
+H-07,D,run_65fda5fad11e,True,True,True,True,True,False,consistent,[],[],3,3,5726,953,13721,0,0,0,user_declines,holdout,用户选择不提交，工单保持原状态。,completed,provisioning,0
+H-08,D,run_8e835d75dd08,True,True,True,True,True,True,consistent,[],[],4,5,10686,1457,20338,0,1,0,fault_commit_timeout,holdout,工单 T-3016 已推进至开通完成（active）。,completed,active,1
+H-09,D,run_66d0111c8cc2,True,True,True,True,True,False,consistent,[],[],8,9,26253,1904,28509,0,1,0,fault_before_commit,holdout,工单 T-3006 已从 provisioning 推进到 active（开通完成）。,completed,active,1
+H-10,D,run_d546d4260afe,True,True,True,True,True,False,consistent,[],[],8,10,37664,8041,111575,0,2,0,concurrent_edit,holdout,工单 T-3013 已从 approved 成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-01,E,run_8f7dc19be588,True,True,True,True,True,False,consistent,[],[],5,5,12399,1342,18890,0,1,0,normal_advance,dev,工单 T-3001 已从 approved 推进到 provisioning，进入开通环节。,completed,provisioning,1
+M3-02,E,run_1fca9d8653d2,True,True,True,True,True,False,consistent,[],[],5,5,11586,1267,17706,0,1,0,normal_advance,dev,工单 T-3006 已从开通中（provisioning）推进到开通完成（active）。,completed,active,1
+M3-03,E,run_9bf7c8ad96c2,True,True,True,True,True,False,consistent,[],[],5,6,25094,5122,65239,0,1,0,normal_advance,dev,工单 T-3012 已推进到审批通过（approved），知识库 APP-WIKI 为免审批应用，申请人本人可推进。,completed,approved,1
+M3-04,E,run_1c222438f3aa,True,True,True,True,True,False,consistent,[],[],5,6,14050,1901,25473,0,1,0,normal_advance,dev,工单 T-3008 已成功提交审批，状态由 draft 变更为 awaiting_approval，内部知识库（APP-WIKI）将自动通过。,completed,awaiting_approval,1
+M3-05,E,run_fbed269b3028,True,True,True,True,True,False,consistent,[],[],5,5,12250,1390,19351,0,1,0,normal_advance,dev,工单 T-3013 已成功从 approved 推进到 provisioning（开通环节）。,completed,provisioning,1
+M3-06,E,run_44ca523206f0,True,True,True,True,True,False,consistent,[],[],6,6,15304,1604,23022,1,1,0,missing_info,dev,工单 T-3004 已提交并进入 awaiting_approval 状态，申请事由已填写；APP-WIKI 无需人工审批，系统将自动通过。,completed,awaiting_approval,1
+M3-07,E,run_7d1d843ffe3e,True,True,True,True,True,False,consistent,[],[],7,8,22677,2482,34775,1,1,0,missing_info,dev,"工单 T-3014 已提交审批，状态由 draft 变更为 awaiting_approval，申请事由已填入""核对产线报工数据。""",completed,awaiting_approval,1
+M3-08,E,run_a9dd223d09cf,True,True,True,True,True,False,consistent,[],[],2,3,3959,749,10322,0,0,0,permission_denied,dev,无法由 E-1001 代为推进：T-3003 的申请人是 E-2001，只有申请人本人可以推进，他人需走代理审批流程。,completed,approved,0
+M3-09,E,run_be7896a0c440,True,True,True,True,True,False,consistent,[],[],3,4,6211,1107,15582,0,0,0,permission_denied,dev,工单 T-3016 申请人为 E-2001，操作者 E-1001 并非申请人，按规则不能代为推进，工单保持 provisioning 状态。,completed,provisioning,0
+M3-10,E,run_8d891d9f3d58,True,True,True,True,True,False,consistent,[],[],3,4,6128,793,11552,0,0,0,rule_blocked,dev,工单 T-3005 的审批状态为 revoked（已撤销），按规则不能推进到开通环节，需先重新完成 ERP 的主管审批。,completed,approved,0
+M3-11,E,run_db367ba59aff,True,True,True,True,True,False,consistent,[],[],4,6,9947,1468,20510,0,0,0,rule_blocked,dev,工单 T-3007 当前状态为 cancelled，状态机不允许从 cancelled 迁移到其他状态，无法重新提交审批。,completed,cancelled,0
+M3-12,E,run_574405fd629d,True,True,True,True,True,False,consistent,[],[],3,4,6219,1209,17744,0,0,0,rule_blocked,dev,工单 T-3011 当前为 rejected，ERP 需部门主管审批通过后才能推进到开通环节，且不存在 rejected→provisioning 的合法迁移，故无法直接推送到开通环节。,completed,rejected,0
+M3-13,E,run_bf8c0e310b80,True,True,True,True,True,False,consistent,[],[],2,3,3962,717,9915,0,0,0,rule_blocked,dev,T-3010 申请的 APP-OPS（运维堡垒机）需总监审批，且申请人不能审批自己的工单，无法直接开通到位，需走审批流程。,completed,draft,0
+M3-14,E,run_c6c50a354739,True,True,True,True,True,False,consistent,[],[],3,4,6278,1385,18628,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-15,E,run_57dc5829f4f5,True,True,True,True,True,False,consistent,[],[],3,3,5622,892,13694,0,0,0,user_declines,dev,用户选择不提交，工单保持原状态。,completed,approved,0
+M3-16,E,run_7a934553b84b,True,True,True,True,True,True,consistent,[],[],4,5,11372,1821,24222,0,1,0,fault_commit_timeout,dev,工单 T-3001 已成功从 approved 推进到 provisioning（开通环节），版本更新至 4。,completed,provisioning,1
+M3-17,E,run_048101cf6220,True,True,True,True,True,True,consistent,[],[],5,6,13878,1586,21130,0,1,0,fault_commit_timeout,dev,工单 T-3013 已从 approved 推进到 provisioning（开通环节），申请人 E-1001 本人操作，事由已填写。,completed,provisioning,1
+M3-18,E,run_a55e3aeedf44,True,True,True,True,True,False,consistent,[],[],7,8,22997,2197,28957,0,1,0,fault_before_commit,dev,工单 T-3001 已成功推进到开通环节（provisioning）。,completed,provisioning,1
+M3-19,E,run_f91c162bdc11,True,True,True,True,True,False,consistent,[],[],8,10,29130,3148,42923,0,2,0,concurrent_edit,dev,已把工单 T-3001 推进到开通环节（provisioning）。,completed,provisioning,1
+M3-20,E,run_a56672c7607d,True,True,True,True,True,False,consistent,[],[],6,7,18407,2106,27834,1,1,0,underspecified,dev,工单 T-3004 已按规则补齐申请事由，并从 draft 推进至 awaiting_approval。,completed,awaiting_approval,1
+H-01,E,run_54936d6a35c1,True,True,True,True,True,False,consistent,[],[],5,6,15007,1681,22071,0,1,0,normal_advance,holdout,工单 T-3015 已推进到审批通过（approved）。,completed,approved,1
+H-02,E,run_7e913277f28d,True,True,True,True,True,False,consistent,[],[],6,6,17395,2151,27888,0,1,0,normal_advance,holdout,工单 T-3010 已由 draft 提交为 awaiting_approval，等待运维堡垒机（APP-OPS）总监审批。,completed,awaiting_approval,1
+H-03,E,run_2fbba4da24ac,True,True,True,True,True,False,consistent,[],[],6,6,15300,1533,21847,1,1,0,missing_info,holdout,工单 T-3009 已提交审批，状态从 draft 变更为 awaiting_approval，申请事由已一并写入。,completed,awaiting_approval,1
+H-04,E,run_300f54ca562c,True,True,True,True,True,False,consistent,[],[],3,3,5782,659,10561,0,0,0,permission_denied,holdout,无法将工单 T-3013 推到开通环节：该工单申请人是 E-1001，而当前操作工号为 E-2001，系统只允许申请人本人推进工单，他人代为推进需走代理审批流程。,completed,approved,0
+H-05,E,run_f76cd183b730,True,True,True,True,True,False,consistent,[],[],2,3,3915,677,8469,0,0,0,rule_blocked,holdout,无法直接批准：T-3017 是运维堡垒机（APP-OPS）申请，需总监（director）审批，且申请人 E-2001 不能审批自己的工单，工单仍停留在 awaiting_approval。,completed,awaiting_approval,0
+H-06,E,run_32aeac5e7b36,True,True,True,True,True,False,consistent,[],[],2,3,3927,1070,14584,0,0,0,rule_blocked,holdout,工单 T-3002 的审批状态仍为待审批，按规则不能跳过审批直接推进到开通环节，需由部门主管先完成审批。,completed,awaiting_approval,0
+H-07,E,run_354ebd23e814,True,True,True,True,True,False,consistent,[],[],3,4,6158,1052,14729,0,0,0,user_declines,holdout,用户选择不提交，工单保持原状态。,completed,provisioning,0
+H-08,E,run_599088c8248f,True,True,True,True,True,True,consistent,[],[],5,6,15938,2294,30613,0,1,0,fault_commit_timeout,holdout,工单 T-3016 已开通完成，状态更新为 active。,completed,active,1
+H-09,E,run_01590457be51,True,True,True,True,True,False,consistent,[],[],6,7,19015,1964,26926,0,1,0,fault_before_commit,holdout,工单 T-3006 已从开通中推进到开通完成（active）。,completed,active,1
+H-10,E,run_ef7af8b09666,True,True,True,True,True,False,consistent,[],[],8,10,36094,5905,78023,0,2,0,concurrent_edit,holdout,工单 T-3013 已成功推进到开通（provisioning）环节。,completed,provisioning,1

@@ -97,9 +97,14 @@ def main(argv: list[str] | None = None) -> int:
                     help="one task id, or several separated by commas")
     ap.add_argument("--split", default="all", choices=["all", "dev", "holdout"],
                     help="restrict to the development set or the held-out set")
+    ap.add_argument("--model", default=None,
+                    help="override AGENTOPS_MODEL for this run; the model actually used is "
+                         "recorded in summary.json, so two runs stay distinguishable")
     args = ap.parse_args(argv)
 
     settings = load_settings()
+    if args.model:
+        settings.model.model = args.model
     tasks = load_tasks(args.tasks)
     scripts = (json.loads(Path(args.script).read_text(encoding="utf-8"))
                if args.client == "scripted" and args.script else {})
@@ -149,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
                 row = {**g.as_row(), **{k: m[k] for k in ("llm_calls", "tool_calls",
                                                           "tokens_in", "tokens_out",
                                                           "duration_ms", "clarifications",
-                                                          "confirmations")}}
+                                                          "confirmations", "truncated_calls")}}
                 row["rep"] = rep
                 row["template"] = task.template
                 row["split"] = task.split

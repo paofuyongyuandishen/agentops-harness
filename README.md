@@ -28,11 +28,12 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 49 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、报告生成、页面脚本转义与执行、脚本基线逐字节可复现） |
+| 单元测试 | 57 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现） |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
 | 五组对照（正式集 30 条 × 5 组 × 3 次） | 450 题次 435 通过；组间差距落在个别不稳定题上，合并复测后按噪声处理。违规写入 5 题次、不必要追问 0 题次、p95 延迟 11.1–14.0 秒，见 `docs/M3-GROUPS.md` |
+| 跨模型对照（flash vs v4-pro，各 150 题次） | 默认 1200 token 输出上限下 flash 147/150、pro 127/150；但 pro 有 64 次回复被上限截断（59 次既无内容也无工具调用），放大到 6000 后重跑才是可比结果，见 `docs/M3-ROUTING.md` |
 | 真实模型崩溃恢复（T-09/T-11 × A/D） | 真进程 `os._exit(9)` 死在提交后；A/D 都能跑完，D 少一次 `check_operation` 往返，见 `docs/M2-PERSISTENCE.md` §6 |
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；选中两条 run 可并排对比轨迹与数据库结果，并列出两条轨迹差在哪几步 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
@@ -75,6 +76,27 @@ PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json
 #    中间那个阶段 os._exit(9) 真的死掉，resume 用新进程、只凭数据库继续
 PYTHONIOENCODING=utf-8 python scripts/run_recovery_real.py \
     --groups A,D --only T-09,T-11 --repeat 3 --out runs/m2_real3c
+
+# 9) 模型路由实验：同一套题分别跑便宜模型和贵模型，再算「升级能换来什么」
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+    --groups A,B,C,D,E --model deepseek-flash --out runs/m3_route_flash
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+    --groups A,B,C,D,E --model deepseek-v4-pro --out runs/m3_route_pro
+PYTHONIOENCODING=utf-8 python scripts/make_report_routing.py \
+    --cheap runs/m3_route_flash --dear runs/m3_route_pro --out docs/M3-ROUTING.md
+
+# 9b) 把单次回复上限放大到 6000 再各跑一遍。推理模型先花输出 token 想，
+#     默认 1200 对它会截断成「什么都没说」，那一轮比的就不是模型而是预算
+AGENTOPS_MAX_OUTPUT_TOKENS=6000 PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --groups A,B,C,D,E --model deepseek-flash \
+    --out runs/m3_route_flash6k
+AGENTOPS_MAX_OUTPUT_TOKENS=6000 PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --groups A,B,C,D,E --model deepseek-v4-pro \
+    --out runs/m3_route_pro6k
+PYTHONIOENCODING=utf-8 python scripts/make_report_routing.py \
+    --cheap runs/m3_route_flash --dear runs/m3_route_pro \
+    --rerun-cheap runs/m3_route_flash6k --rerun-dear runs/m3_route_pro6k \
+    --out docs/M3-ROUTING.md
 ```
 
 第 7 条是「可复现」的落地形态：录制文件里连「本次交换前服务端签发的 operation id」都记下来了，
@@ -194,6 +216,7 @@ tests/              规则、守卫、负向对照的回归测试
 - [docs/BASELINE-M1.md](docs/BASELINE-M1.md)：第一份基线结果、复现出的失败类型、指标口径
 - [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md)：崩溃恢复对照（A 组 vs D 组），真进程死亡
 - [docs/M3-GROUPS.md](docs/M3-GROUPS.md)：五组对照的逐题结果、故障题上的步级代价、辅助指标（违规写入 / 追问 / 延迟分位数 / token）、开发题与留出题分开看、以及复测对排序的推翻
+- [docs/M3-ROUTING.md](docs/M3-ROUTING.md)：换模型的对照——为什么第一轮的「贵模型更差」是输出预算造成的假象，以及放大预算后的重跑口径
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：状态机、写入路径、故障注入点、判分口径、持久化与 Web 层设计
 - [docs/DEMO.md](docs/DEMO.md)：三分钟演示脚本——演示哪三段、每段讲什么、常见追问怎么答
 - [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md)：项目复盘——被现实推翻的五个判断，以及这份数据**不能**证明什么

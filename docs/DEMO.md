@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 49 passed
+python -m pytest -q                                      # 57 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -143,6 +143,41 @@ id 掩成占位符（那是服务端产物），模型自己编的 id 一律照�
 要讲的那句话：**「可复现」不是再跑一遍，而是把当时发生的事固化成一个能离线重演的文件**。
 它同时是 CI 门禁的基础——CI 只跑脚本与回放，不跑真实模型。
 
+## 5. 跨模型对照：先证明预算不是变量（约 40 秒）
+
+```bash
+# 默认单次回复上限 1200 token 各跑一遍，再把上限放到 6000 各跑一遍
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+    --groups A,B,C,D,E --model deepseek-flash --out runs/m3_route_flash
+PYTHONIOENCODING=utf-8 python scripts/run_eval.py --tasks fixtures/tasks_m3.json \
+    --groups A,B,C,D,E --model deepseek-v4-pro --out runs/m3_route_pro
+AGENTOPS_MAX_OUTPUT_TOKENS=6000 PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --groups A,B,C,D,E --model deepseek-flash \
+    --out runs/m3_route_flash6k
+AGENTOPS_MAX_OUTPUT_TOKENS=6000 PYTHONIOENCODING=utf-8 python scripts/run_eval.py \
+    --tasks fixtures/tasks_m3.json --groups A,B,C,D,E --model deepseek-v4-pro \
+    --out runs/m3_route_pro6k
+PYTHONIOENCODING=utf-8 python scripts/make_report_routing.py \
+    --cheap runs/m3_route_flash --dear runs/m3_route_pro \
+    --rerun-cheap runs/m3_route_flash6k --rerun-dear runs/m3_route_pro6k \
+    --out docs/M3-ROUTING.md
+```
+
+打开 [M3-ROUTING.md](M3-ROUTING.md)，按顺序讲：
+
+1. **§2 总览**：默认预算下 flash 147/150、pro 127/150，pro 慢 3.8 倍还多失败 20 次。
+   只看这一张表，结论会是「更强的模型更差」。
+2. **§2b 输出预算有没有变成变量**：pro 的 705 次模型调用里 64 次停在 1200 token，
+   其中 59 次既没有内容也没有工具调用——推理模型先花输出 token 想，额度用完就无话可说。
+3. **§2c 放大预算之后重跑**：上限改成 6000 重跑，截断归零，两边都只剩任务本身的难点。
+   **跨模型结论只认这一节。**
+
+要讲的那句话：**「只换 `model=` 一个字段」不叫只换模型**。预算、提示词、工具集合都会改变
+模型能说多少话；这类偏差有方向性——它总是让更需要思考的模型看起来更差，恰好和「更强」相反。
+见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.13。
+
+## 常见追问与回答
+
 ## 常见追问与回答
 
 | 追问 | 回答要点 |
@@ -154,6 +189,7 @@ id 掩成占位符（那是服务端产物），模型自己编的 id 一律照�
 | 你怎么知道跑出来的数字是真的？ | 踩过一次坑：两条评测共用同一个 sqlite，`load_fixture(reset=True)` 互相清库，同一份 operation 记录先读成 committed、再读成查无此记录。现在每次运行一个独立库，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.6 |
 | 崩溃恢复是不是只是加了个 try/except？ | 不是：进程用 `os._exit(9)` 真死，确认记录和写入在同一事务里落库，重启后新进程只能靠数据库里的 `issued_operation` 判断「写没写成」，再用同一 id 重试或直接取回结果 |
 | 那 D 组到底赢在哪？ | 赢在往返次数，不在正确率。A 组每次重启自己查 `check_operation`（6 题次 6 次），D 组 0 次，平均 llm 7.17 → 6.33。真实模型本来就会自查，所以正确率打平 |
+| 换个模型不就行了？ | 换模型先要证明换的只有模型。第一轮 pro 反而比 flash 差 20 次，逐 trace 看是回复精确停在 1200 token 的输出上限上——推理模型把额度花在思考里，既没内容也没工具调用。放大预算重跑，差距消失，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.13 |
 | 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
 
 ## 收尾一句话
