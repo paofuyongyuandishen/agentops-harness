@@ -52,10 +52,12 @@ def check_rules(claim: dict | None, center: dict | None, actor_role: str,
 
     # Staleness first: a stale read means the caller is looking at a claim that has already
     # moved. Telling it "that transition is illegal" would be against a status it never saw.
-    if int(claim["version"]) != int(req.expected_version):
+    # The runtime's own reading decides staleness, not the number in the request: see
+    # WriteRequest.version_checked.
+    if int(claim["version"]) != int(req.version_checked):
         problems.append(Problem(ErrorClass.CONFLICT, "RULE-VERSION-MATCH",
                                 f"报销单当前版本 {claim['version']}，提交的版本 "
-                                f"{req.expected_version} 已过期，请重新读取报销单"))
+                                f"{req.version_checked} 已过期，请重新读取报销单"))
 
     legal = LEGAL_TRANSITIONS.get(claim["status"], set())
     if req.target_status not in legal:

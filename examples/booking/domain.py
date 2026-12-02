@@ -35,10 +35,12 @@ def check_rules(booking: dict | None, room: dict | None, actor_role: str,
                                 f"预订 {req.entity_id} 不存在"))
         return problems
 
-    if int(booking.get("version", 0)) != int(req.expected_version):
+    # version_checked is what the runtime read when the person agreed; the request's own
+    # number is only a fallback for callers that never went through the runtime.
+    if int(booking.get("version", 0)) != int(req.version_checked):
         problems.append(Problem(
             ErrorClass.CONFLICT, "RULE-VERSION-MATCH",
-            f"预订当前版本 {booking.get('version')}，提交的版本 {req.expected_version} 已过期，"
+            f"预订当前版本 {booking.get('version')}，提交的版本 {req.version_checked} 已过期，"
             f"请重新读取预订"))
 
     legal = LEGAL_TRANSITIONS.get(str(booking.get("status")), set())

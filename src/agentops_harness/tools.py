@@ -134,6 +134,9 @@ class ToolRegistry:
         self.store = store
         self.run_id = run_id
         self.domain = store.domain
+        # The version the runtime read when it issued the operation id. The registry only
+        # carries it into the request so the world can compare; it decides nothing itself.
+        self.held_version: int | None = None
         self.tickets_under_test = set(tickets_under_test or [])
         self.calls: list[dict] = []
         self.tools: dict[str, ToolSpec] = {}
@@ -192,7 +195,8 @@ class ToolRegistry:
                            target_status=args["target_status"],
                            expected_version=int(args["expected_version"]),
                            actor_id=args["actor_id"],
-                           justification=str(args.get("justification") or ""))
+                           justification=str(args.get("justification") or ""),
+                           held_version=self.held_version)
         try:
             outcome = self.store.apply_change(req)
         except DomainError as err:

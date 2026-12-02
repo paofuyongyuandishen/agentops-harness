@@ -24,6 +24,21 @@ class WriteRequest:
     # A request that reaches the approval stage must carry a reason. The caller can supply
     # the one it just collected from the user in the same write; it is not a second operation.
     justification: str = ""
+    # The version the runtime itself read when it issued the operation id. The number a
+    # model sends is a claim about the record; this is the runtime's own reading, and when
+    # the record moves in between, only this one can tell. Rules that decide whether a
+    # write is safe compare against version_checked, never against the claim.
+    held_version: int | None = None
+
+    @property
+    def version_checked(self) -> int:
+        """The version a staleness rule compares against the record.
+
+        A caller that never went through the runtime -- the task checker, a test that
+        talks to a world directly -- leaves held_version unset, and then the request's
+        own number is all there is to compare.
+        """
+        return self.expected_version if self.held_version is None else self.held_version
 
 
 @dataclass
@@ -72,6 +87,8 @@ class Domain:
     # this business uses; the task checker needs them to stay domain-blind.
     reason_rule: str = "RULE-REASON-REQUIRED"
     default_target: str = "provisioning"
+    # The rule a write fails when it names a version other than the one the runtime read.
+    version_rule: str = "RULE-VERSION-MATCH"
 
     def describe_write(self, args: dict) -> str:
         return self.proposal_template.format(

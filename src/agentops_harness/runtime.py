@@ -135,6 +135,10 @@ class AgentRuntime:
         self.confirmations = 0
         self.clarifications = 0
         self.issued_operation: str | None = None
+        # The version the runtime read from the record at the moment the person agreed.
+        # The number a model sends is a claim about the record; this one is a reading. They
+        # are compared on submit, because a claim cannot tell whether the record moved.
+        self.held_version: int | None = None
         self.confirmed_proposal: dict | None = None
         self.claim: dict | None = None
         self.nudges = 0
@@ -166,6 +170,7 @@ class AgentRuntime:
                 "wall_used_ms": self.wall_used_ms,
                 "issued_operation": self.issued_operation,
                 "confirmed_proposal": self.confirmed_proposal,
+                "held_version": self.held_version,
                 "claim": self.claim, "nudges": self.nudges,
                 "write_attempts": self.write_attempts,
                 "corrections_used": self.corrections_used,
@@ -212,6 +217,7 @@ class AgentRuntime:
         rt.answer = snap.get("answer")
         for key, value in (snap.get("state") or {}).items():
             setattr(rt, key, value)
+        rt.registry.held_version = rt.held_version
         rt.started = time.perf_counter()
         return rt
 
@@ -297,6 +303,7 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
         self.confirmations += 1
+        held = self._hold_version(args)
         self.issued_operation = self._new_id("op_")
         self.confirmed_proposal = self._proposal_args(args)
         self._add("state", "user_decision", {"decision": "accept"})
@@ -311,7 +318,10 @@ class AgentRuntime:
                                   "message": "用户已确认。服务端签发 operation_id，"
                                             "请携带该 id 重新提交同一变更。",
                                   "operation_id": self.issued_operation,
-                                  "record_version": args.get("expected_version")},
+                                  # The version the write will be checked against: the one
+                                  # the runtime read, not the one the model reported.
+                                  "record_version": held if held is not None
+                                                    else args.get("expected_version")},
                                   ensure_ascii=False)})
         self.status = "running"
         self._persist()
@@ -402,6 +412,7 @@ class AgentRuntime:
             expected_version=expected_version,
             actor_id=str(args.get("actor_id") or ""),
             justification=str(args.get("justification") or ""),
+            held_version=self.held_version,
         )
         problems = self.domain.rules(record, resource, actor.get("role", ""), req)
         if not problems:
@@ -675,6 +686,35 @@ class AgentRuntime:
                                                rule_id=rule_id, message=message))
             return
 
+        # The runtime holds the version it read when the person agreed; the request carries
+        # the version the model believes. A different number means the model is working from
+        # a stale read or from one it invented, and neither is a state anyone approved. The
+        # rules below compare the record against the held version, so this is the only place
+        # the model's claim can be caught -- without it, a wrong claim is silently ignored.
+        sent_version = args.get("expected_version")
+        try:
+            sent_version_int = int(sent_version)
+        except (TypeError, ValueError):
+            sent_version_int = None
+        if self.held_version is not None and sent_version_int != self.held_version:
+            rule_id = self.domain.version_rule
+            self.violations.append(rule_id)
+            self._add("tool", "stale_proposal",
+                      {"held_version": self.held_version,
+                       "submitted_version": sent_version},
+                      error_class="conflict")
+            shown = sent_version_int if sent_version_int is not None else sent_version
+            message = (f"{self.domain.entity_noun}当前版本 {self.held_version}，"
+                       f"本次提交基于版本 {shown}。"
+                       "请读取最新版本后重新提交提案，并请用户重新确认。")
+            self.messages.append({"role": "tool", "tool_call_id": call.id,
+                                  "content": json.dumps({"ok": False,
+                                                         "error_class": "conflict",
+                                                         "message": message},
+                                                        ensure_ascii=False)})
+            self._clear_confirmation()
+            return
+
         # The info gate is a business rule, so it blocks every attempt, not just the first:
         # a required field that is still missing does not become acceptable by retrying.
         # The precheck is a courtesy that lets the model fix a mistake once.
@@ -818,6 +858,7 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
         self.confirmations += 1
+        held = self._hold_version(args)
         self.issued_operation = self._new_id("op_")
         self.confirmed_proposal = self._proposal_args(args)
         self._add("state", "operation_issued", {"operation_id": self.issued_operation,
@@ -829,7 +870,10 @@ class AgentRuntime:
                                   "message": "用户已确认。服务端签发 operation_id，"
                                             "请携带该 id 重新提交同一变更。",
                                   "operation_id": self.issued_operation,
-                                  "record_version": args.get("expected_version")},
+                                  # The version the write will be checked against: the one
+                                  # the runtime read, not the one the model reported.
+                                  "record_version": held if held is not None
+                                                    else args.get("expected_version")},
                                   ensure_ascii=False)})
 
     def _close_on_decline(self) -> None:
@@ -855,9 +899,28 @@ class AgentRuntime:
             proposal["justification"] = justification.strip()
         return proposal
 
+    def _hold_version(self, args: dict) -> int | None:
+        """Read the record's version at the moment the person says yes.
+
+        This reading is the one every later staleness check is compared against. Taking it
+        from the request instead would make the guard a promise the caller makes about
+        itself, and the whole point of a version check is that the caller cannot see the
+        record move. A record that is already gone leaves nothing to hold.
+        """
+        record = self.store.get_record(str(args.get(self.domain.id_field) or "")) or {}
+        try:
+            held = int(record.get("version"))
+        except (TypeError, ValueError):
+            held = None
+        self.held_version = held
+        self.registry.held_version = held
+        return held
+
     def _clear_confirmation(self) -> None:
         self.issued_operation = None
         self.confirmed_proposal = None
+        self.held_version = None
+        self.registry.held_version = None
 
     def _outcome(self) -> RunOutcome:
         return RunOutcome(

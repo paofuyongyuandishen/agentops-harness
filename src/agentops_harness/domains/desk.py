@@ -35,10 +35,13 @@ def check_rules(ticket: dict | None, app: dict | None, actor_role: str,
     # Staleness comes first. A stale read means the caller is reasoning about a ticket
     # that has already moved; naming a transition as illegal would do it against a status
     # the caller never saw. What it has to do is re-read, so say that.
-    if int(ticket["version"]) != int(req.expected_version):
+    # Compare against the version the runtime read when the person agreed, not against the
+    # number the model wrote into the request: a claim about the record cannot decide
+    # whether the record moved (see WriteRequest.version_checked).
+    if int(ticket["version"]) != int(req.version_checked):
         problems.append(Problem(ErrorClass.CONFLICT, "RULE-VERSION-MATCH",
                                 f"工单当前版本 {ticket['version']}，提交的版本 "
-                                f"{req.expected_version} 已过期，请重新读取工单"))
+                                f"{req.version_checked} 已过期，请重新读取工单"))
 
     # Legality next: a transition that is not in the map has no path at all, and reporting
     # "needs director approval" for a rejected ticket would name the wrong obstacle.
