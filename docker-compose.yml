@@ -3,7 +3,10 @@ services:
     build: .
     image: agentops-harness:dev
     ports:
-      - "8848:8848"
+      # Bound to loopback on the host as well: publishing 8848 on every interface would
+      # expose an unauthenticated page full of run traces to whatever network this machine
+      # happens to be on.
+      - "127.0.0.1:8848:8848"
     env_file:
       - .env            # AGENTOPS_API_KEY / AGENTOPS_MODEL / AGENTOPS_BASE_URL，可选
     volumes:

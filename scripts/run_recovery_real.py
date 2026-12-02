@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "scripts" / "durable_worker.py"
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.grader import evaluate_claim  # noqa: E402
-from agentops.tasks import load_tasks       # noqa: E402
+from agentops_harness.grader import evaluate_claim  # noqa: E402
+from agentops_harness.tasks import load_tasks       # noqa: E402
 
 # The simulated user has to answer what the model actually asks. A real model asks for the
 # operator's employee number before it will touch a ticket (RULE-ACTOR-IS-REQUESTER), so the

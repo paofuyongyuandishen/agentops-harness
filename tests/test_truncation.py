@@ -13,10 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.llm import ModelResponse  # noqa: E402
-from agentops.runtime import AgentRuntime  # noqa: E402
-from agentops.store import Store  # noqa: E402
-from agentops.tasks import load_tasks  # noqa: E402
+from agentops_harness.llm import ModelResponse  # noqa: E402
+from agentops_harness.runtime import AgentRuntime  # noqa: E402
+from agentops_harness.store import Store  # noqa: E402
+from agentops_harness.tasks import load_tasks  # noqa: E402
 
 FIXTURE = ROOT / "fixtures" / "desk_base.json"
 TASKS = ROOT / "fixtures" / "tasks_kickoff.json"

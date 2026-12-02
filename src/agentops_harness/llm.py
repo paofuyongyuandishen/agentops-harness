@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -108,11 +109,20 @@ class ScriptedClient:
 class RecordingClient:
     """Wraps a real client and writes every exchange, so a failure can be replayed later."""
 
-    def __init__(self, inner: ModelClient, path: str | Path):
+    def __init__(self, inner: ModelClient, path: str | Path, *, redact: bool | None = None):
         self.inner = inner
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.name = getattr(inner, "name", "unknown")
+        # A cassette is a file that gets committed and mailed around, so it is the wrong
+        # place for prose lifted out of somebody's real ticket. Redaction keeps the shape of
+        # the exchange -- which tool, which arguments, which state -- and replaces free text
+        # with its length. Tool arguments stay verbatim on purpose: they are what a replay
+        # re-executes and what the grader reads, so masking them would leave a file that
+        # looks safe and proves nothing.
+        if redact is None:
+            redact = os.environ.get("AGENTOPS_CASSETTE_REDACT", "1") != "0"
+        self.redact = redact
         # The id the server had signed before this exchange. Recording it is what lets a
         # replay tell "the model reused the id it was given" (a server artifact -- must be
         # re-signed on replay) from "the model made an id up" (the model's own error -- must
@@ -133,10 +143,37 @@ class RecordingClient:
                "tokens_in": resp.tokens_in, "tokens_out": resp.tokens_out,
                "model": resp.model, "error": resp.error,
                "reasoning_content": resp.reasoning_content}
+        if self.redact:
+            # Free text only. The tool calls above are the recording's evidence and are
+            # replayed verbatim, so they keep their arguments.
+            recorded = {"request": _scrub(messages), "response": _scrub(row)}
+        else:
+            recorded = {"request": messages, "response": row}
         with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"request": messages, "response": row}, ensure_ascii=False,
-                                default=str) + "\n")
+            fh.write(json.dumps(recorded, ensure_ascii=False, default=str) + "\n")
         return resp
+
+
+_FREE_TEXT = ("content", "reasoning_content")
+
+
+def _scrub_text(value):
+    """A string becomes its length: the exchange stays readable, the words do not."""
+    if not isinstance(value, str) or not value:
+        return value
+    return f"[redacted {len(value)} chars]"
+
+
+def _scrub(value):
+    """Replace free text anywhere in a request or response, leave structure alone."""
+    if isinstance(value, list):
+        return [_scrub(v) for v in value]
+    if isinstance(value, dict):
+        out = {}
+        for key, val in value.items():
+            out[key] = _scrub_text(val) if key in _FREE_TEXT else _scrub(val)
+        return out
+    return value
 
 
 def replay_cassette(path: str | Path) -> list[dict]:

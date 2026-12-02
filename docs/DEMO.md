@@ -9,7 +9,7 @@
 ```bash
 cd agentops-harness
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py   # 8/8，不花 token
-python -m pytest -q                                      # 106 passed
+python -m pytest -q                                      # 116 passed
 PYTHONIOENCODING=utf-8 python scripts/serve_web.py --port 8848
 ```
 
@@ -193,7 +193,7 @@ python -m pytest -q tests/test_second_domain.py
 
 要讲的三个点：
 
-1. **业务词只活在 `domains/` 里**。`src/agentops/domains/desk.py` 是软件访问工单（7 条规则），
+1. **业务词只活在 `domains/` 里**。`src/agentops_harness/domains/desk.py` 是软件访问工单（7 条规则），
    `domains/expense.py` 是报销单（9 条规则）。状态机、工具名与描述、提示词、确认文案全在 `Domain` 里，
    运行时只剩六个角色 `get/search/ask/act/report/check`。
 2. **`grader.py` 一行没改**。它只读 `snapshot_state(record_id)` 的终态与变更条数，
@@ -237,6 +237,32 @@ python -m pytest -q tests/test_external_agent.py
 要主动交代的短板：`bump_version`（并发编辑故障）不在端口里，是这个例子里唯一超出契约的调用；
 `JsonLedger` 的原子性只到单进程——文件系统没给「检查-再写」，这条写在它的 docstring 里。
 见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.18。
+## 8. 这是一个能安装的库，默认值也是安全的（约 30 秒）
+
+```bash
+python -m pytest -q tests/test_packaging.py tests/test_cassette_redaction.py
+head -20 pyproject.toml
+PYTHONIOENCODING=utf-8 python scripts/serve_web.py --host 0.0.0.0   # 预期：拒绝启动
+```
+
+三件要看的事：
+
+1. **名字不撞车**。PyPI 上 `agentops` 已被占用（`GET /pypi/agentops/json` → 200），
+   而 Python 顶层模块名是全局的——撞了之后报错会出现在别人的代码里。所以发行名 `agentops-harness`、
+   导入名 `agentops_harness`，两个名字不同是有意的。
+2. **录制默认脱敏**。`fixtures/cassettes/*.jsonl` 会进提交，里面是完整的请求与响应。
+   `RecordingClient` 现在默认把**自由文本**换成 `[redacted N chars]` 并保留长度
+   （`[redacted 0 chars]` 立刻告诉你「这一步模型什么都没说」），但**工具参数一个字不改**——
+   回放要重放它们、判分要读它们。
+3. **轨迹页只监听本机**。页面没有登录，展示的是整条 trace。非 loopback 的 host 直接 `SystemExit`，
+   容器里要监听 `0.0.0.0` 必须显式 `--allow-public`，`docker-compose.yml` 的发布端口收成 `127.0.0.1:8848:8848`。
+
+要讲的那句话：**默认值是一份被签署的声明**。「我们自己用没问题」不是理由——
+默认值承诺的是「任何人这样用都没问题」。见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.19、2.20。
+
+要主动交代的短板：这台机器没有网络，`pip wheel .` 跑不了，所以打包是用「读 `pyproject.toml` + import 检查」的
+契约测试代替的，比真装一遍弱一档。
+
 ## 常见追问与回答
 
 | 追问 | 回答要点 |
@@ -251,6 +277,7 @@ python -m pytest -q tests/test_external_agent.py
 | 换个模型不就行了？ | 换模型先要证明换的只有模型。第一轮 pro 反而比 flash 差 20 次，逐 trace 看是回复精确停在 1200 token 的输出上限上——推理模型把额度花在思考里，既没内容也没工具调用。放大预算重跑，差距消失，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.13 |
 | 这套东西只对 IT 工单有效吧？ | 系统里现在有两个业务：软件访问工单（7 条规则）与报销单（9 条规则，含发票必需、金额分级授权、只有财务能标记已付款）。同一个 `AgentRuntime`、同一个 `grader.py`（一行未改）跑通，11 道报销单题目可达性自检 11/11，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.14 |
 | 你这套东西是不是只能跑在你自己那个 sqlite 里？ | 不是，M2 之后引擎只要两个接口。`examples/booking/` 的世界是内存字典、账本是 JSON 文件，八个场景照样跑完，包括「提交成功但响应丢失」和「状态查询不可用」这两种同库事务表达不了的情况，见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.18 |
+| 改名和脱敏是不是过虑了？ | 不是。`agentops` 在 PyPI 上已被占用，顶层模块名是全局的，撞了之后报错会出现在别人的代码里；录制文件是要提交的，默认不脱敏的话，第一次接真实业务就会变成一份躺在 git 历史里的泄漏日志。见 [RETROSPECTIVE.md](RETROSPECTIVE.md) 2.19、2.20 |
 | 这跟「做个 RAG」有什么区别？ | RAG 只处理「读到什么」，这里处理「读到了之后敢不敢写、写坏了怎么收场」：幂等键、确认门、检查点、恢复、判分口径 |
 
 ## 收尾一句话

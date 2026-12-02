@@ -17,8 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.store import Store, WriteRequest  # noqa: E402
-from agentops.tasks import TaskSpec, load_tasks  # noqa: E402
+from agentops_harness.store import Store, WriteRequest  # noqa: E402
+from agentops_harness.tasks import TaskSpec, load_tasks  # noqa: E402
 
 
 

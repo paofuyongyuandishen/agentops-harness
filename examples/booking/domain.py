@@ -8,8 +8,8 @@ names.
 """
 from __future__ import annotations
 
-from agentops.domain import Domain, Problem, WriteRequest
-from agentops.errors import ErrorClass
+from agentops_harness.domain import Domain, Problem, WriteRequest
+from agentops_harness.errors import ErrorClass
 
 LEGAL_TRANSITIONS: dict[str, set[str]] = {
     "requested": {"confirmed", "rejected", "cancelled"},

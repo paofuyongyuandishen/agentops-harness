@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.scripted_runner import run_scripted_set  # noqa: E402
+from agentops_harness.scripted_runner import run_scripted_set  # noqa: E402
 
 
 def main() -> int:

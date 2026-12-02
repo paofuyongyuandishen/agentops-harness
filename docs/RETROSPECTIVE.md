@@ -10,7 +10,7 @@
 | 业务世界 | 5 张工单、3 个应用、3 名员工、9 条政策；写入走单事务，带版本、审批、迁移、事由四道校验 | `pytest tests/test_rules.py` |
 | 执行器 | 显式状态机 + 六工具 + 步数/工具/时间/token 四重预算 + 三类故障注入 | `pytest`、`scripts/run_scripted.py` |
 | 可靠性 | 服务端签发 `operation_id`、写前持久化、悬空调用补齐、跨进程续跑 | `pytest tests/test_durable.py` |
-| 判分 | 终态 / 变更数 / 越权写入 / 结构化 claim 逐字段比对 / 是否恢复 | `src/agentops/grader.py` |
+| 判分 | 终态 / 变更数 / 越权写入 / 结构化 claim 逐字段比对 / 是否恢复 | `src/agentops_harness/grader.py` |
 | 任务集 | 8 条启动集 + 30 条正式集（20 开发 + 10 留出），9 类模板 | `scripts/check_tasks.py` |
 | 对照实验 | A 基线 / B 澄清 / C 校验 / D 恢复 / E 组合 | `scripts/run_eval.py` + `docs/M3-GROUPS.md` |
 | 演示 | FastAPI + 轨迹页、Docker Compose、三分钟脚本 | `scripts/serve_web.py`、[DEMO.md](DEMO.md) |
@@ -468,7 +468,7 @@ messages / steps / state / status / pending 全部还是上一份，步骤表仍
 | --- | --- | --- |
 | 类型标注 | `runtime.py` / `tools.py` / `grader.py` 都写 `store: Store` | 换成 `ports.LedgerWorld` / `ports.World` 两个 Protocol |
 | 域发现 | `domain.get(slug)` 里是 `if slug == "desk" ... elif "expense"`，`for_fixture` 认文件名前缀 | 换成注册表：`register(dom, fixture_prefix=...)`，内置的两个域也在启动时走同一条路 |
-| 公开出口 | 外部要 import `agentops.store.Store` 才能用 | `agentops/__init__.py` 导出 `World` / `RunLedger` / `Domain` / `AgentRuntime` 等 |
+| 公开出口 | 外部要 import `agentops_harness.store.Store` 才能用 | `agentops_harness/__init__.py` 导出 `World` / `RunLedger` / `Domain` / `AgentRuntime` 等 |
 
 然后写了一个不在仓库里的业务：`examples/booking/`。会议室预订，`requested → confirmed / rejected / cancelled`，
 规则是「坐不下不能确认」「用途为空不能确认」「申请人不能审批自己的预订」——与工单、报销单都不同。
@@ -518,6 +518,84 @@ JSON 文件不给。在 docstring 里写明「够用到哪一步」比含糊地�
 只有真的写一个外部实现才会露出来。所以我把它做成了 `examples/` 里可以直接运行的东西，
 而不是一份「可以这样实现」的文档：文档不会失败，代码会。
 
+### 2.19 改名不是改一个字符串，是承认这个库要和别人共存
+
+M3 的第一件事是把包名从 `agentops` 改掉。原因很具体：PyPI 上已经有一个叫 `agentops` 的包，
+而 Python 的顶层模块名是全局的——两个不同的发行版都能装进同一个 site-packages，但只能有一个 `agentops`。
+谁后装谁不一定赢，输的那个会以 `ImportError` 或更糟的形式出现：**导入了别人的模块，报错却出现在我的代码里**。
+
+所以先查再改，不靠感觉（`GET https://pypi.org/pypi/<name>/json` 的状态码）：
+
+```
+agentops            200   已占
+agentops-harness    404   可用
+agenttrail 200 / agentproof 200 / proofrun 200 / trailproof 200 / runwitness 200 / agentwitness 200
+execproof 404 / agentharness 404 / executionledger 404 / agentledger 404 / harnessproof 404
+```
+
+最后定的是发行名 `agentops-harness`、导入名 `agentops_harness`。两个名字不同是有意的：
+发行名要能被 `pip install` 找到，导入名要能 `import`，PyPI 允许两者不一致；
+把两者强行统一，只会在两个名字里挑一个更差的。
+
+改的过程没有一处需要「聪明」：`git mv src/agentops src/agentops_harness`，
+然后用一次性脚本把 40 个文件里的整词 `agentops` 换成 `agentops_harness`，
+**替换前先把 `agentops-harness` 与 `agentops_harness` 两个整词保护起来**，否则会把发行名改成 `agentops_harness-harness`。
+改完 `pytest` 106 passed，全仓再搜一次裸 `agentops` 只剩脚本自己。
+
+顺带补的两样东西才是这件事真正的内容：`pyproject.toml` 与 `MIT LICENSE`。
+之前这个仓库这两样都没有，也就是说它只能「克隆下来在仓库里跑」，不能被别人安装。
+一个没有 `pyproject.toml` 的项目，不管测试有多少条，都不是一个库。
+
+这里碰到一个绕不过去的边界：**这台机器没有网络**，`pip install setuptools wheel` 会挂死，
+所以 `pip wheel .` 与 `pip install -e .` 都跑不了，也就没法用「装一遍再跑」来验收打包。
+退一步的做法是 `tests/test_packaging.py`：读 `pyproject.toml`，断言发行名不与 PyPI 冲突、
+`__version__` 与它一致、`package-data` 确实包含 `db/*.sql` 且那个文件里真有 `CREATE TABLE`、
+console script 指向一个可调用对象、依赖列表恰好是 `["pydantic>=2"]`（多一个都要有理由）。
+这比真装一遍弱一档，但强于「README 里写着可以 pip install」。测试的 docstring 里写明了这一点，
+免得以后有人把它当成安装验证。
+
+教训：**改名的验收标准不是「测试还是绿的」，而是「这个名字在别人那台机器上不会撞车」**。
+绿只说明我的代码还在跑；撞车发生在我的代码之外。
+
+### 2.20 录制的文件是要提交的，所以它得先被脱敏
+
+`llm.py` 里的 `RecordingClient` 把每一次模型往返写进 `fixtures/cassettes/*.jsonl`，用来事后回放
+（§2.13 里那次「回复被 1200 token 上限截断」的定位，就是靠回放这些文件才看见的）。
+这些文件一直在仓库里，也一直会进提交——而它们装的是**完整的请求与响应**：系统提示词、
+每一条工具参数、模型自己的 `reasoning_content`。
+
+在我自己编的模拟世界里这些内容不敏感，所以这件事从来没被触发过。
+但一个别人会克隆、会拿去接自己业务的项目，把它当成默认行为就是错的：
+第一次有人把真实工单接进来，录制文件就会变成一份泄漏日志，而且它躺在 git 历史里。
+
+修法是把脱敏做成默认，并且只脱自由文本：
+
+```python
+_FREE_TEXT = ("content", "reasoning_content")
+
+def _scrub_text(value):
+    """A string becomes its length: the exchange stays readable, the words do not."""
+    if not isinstance(value, str) or not value:
+        return value
+    return f"[redacted {len(value)} chars]"
+```
+
+三个决定值得说明：
+
+- **保留长度，而不是整段删掉**。长度是这个交换的一部分：`[redacted 0 chars]` 立刻告诉你「这一步模型什么都没说」，
+  而整段删掉之后，空字符串与「这里本来有 300 字」长得一模一样。§2.13 判断「三次回复都是空的」靠的正是这个。
+- **工具调用的参数一个字都不改**。回放要重放它们、判分器要读它们；把它们也掩掉，得到的是一份看起来安全、
+  **却什么也证明不了**的文件。脱敏要去掉的是不需要的信息，不是信息本身。
+- **默认开，关掉要显式**：`redact=False` 或 `AGENTOPS_CASSETTE_REDACT=0`。
+  需要复现某个措辞问题的时候，仍然可以录一份原文，但那是一个当场的决定，不是默认值。
+
+同一类问题在 Web 层也收掉了：轨迹页没有登录，显示的却是整条 trace——每条消息、每个工具参数、
+模拟世界的当前状态。`serve()` 现在对非 loopback 的 host 直接 `SystemExit`，除非显式 `--allow-public`：
+**警告写在日志里不是决定**，而容器里要监听 `0.0.0.0` 是已知的、需要说出口的例外。
+`docker-compose.yml` 的端口一并收成 `127.0.0.1:8848:8848`——容器里监听 `0.0.0.0`，宿主机上只发到本机。
+
+教训：**默认值是一份被签署的声明**。「我们自己用没问题」不是理由，因为默认值承诺的是「任何人这样用都没问题」。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，
@@ -538,24 +616,30 @@ JSON 文件不给。在 docstring 里写明「够用到哪一步」比含糊地�
    前置校验只能拦住「这一次写入」，拦不住模型换个目标再写一次。机制收益依任务模板而变。
 3. **样本量小**。30 条任务、每题三次，足以看清失败类型，不足以做统计显著性结论。
    `2/3` 的题一律按噪声处理。
-4. **只有两个模型，且只对过一次**。M3 那批数字全部来自 `deepseek-flash`（`temperature=0`）；
+4. **它现在是一个能安装的库，但还没有第三个人用过它**。发行名与导入名是新的（§2.19），
+   `examples/booking/` 是我自己写的「仓库外」实现，仍然出自同一双手。真正的可用性检验是
+   别人写自己的 `World` 时不看我这份代码——这一步还没发生。
+5. **只有两个模型，且只对过一次**。M3 那批数字全部来自 `deepseek-flash`（`temperature=0`）；
    跨模型对照只做了 flash 与 v4-pro 一对（`docs/M3-ROUTING.md`），足以推翻「贵模型更差」这个假象，
    不足以说「模型差距有多大」。换提示词、换温度，绝对值都会变。
-5. **判分器依赖 claim 通道**。模型如果一边说一套、正文写另一套，现有判分抓不到——
+6. **判分器依赖 claim 通道**。模型如果一边说一套、正文写另一套，现有判分抓不到——
    它只采信结构化结论，不读正文。这是已知边界，写在 `docs/ARCHITECTURE.md` 第 6 节。
 
 ## 5. 如果要继续做
 
 按价值排序，而不是按好玩排序：
 
-1. ~~**第二个业务环境**~~：已做（报销单审批，`src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`
+1. ~~**第二个业务环境**~~：已做（报销单审批，`src/agentops_harness/domains/expense.py` + `fixtures/tasks_expense.json`
    11 道题，同一个 runtime / grader 跑通，`grader.py` 一行未改）。见 §2.14。代价是旧的 sqlite 文件
    必须当陈旧世界重建；第三个业务会验证这次抽象的边界是否还对。
-2. ~~**仓库外 Agent（M2）**~~：已做——`src/agentops/ports.py` 两个 Protocol，`examples/booking/` 一个不在仓库里的业务（内存世界 + JSON 账本），八个场景含四种故障。见 §2.18。下一步是让第三个人写自己的 world：现在的例子仍然是我写的，只是写在了另一侧；
-3. **MCP 化工具层**：把六个工具做成一个 MCP Server，外部 Agent 可以直接接；
-4. ~~**模型路由**~~：已做「省钱不掉分」的一半（`docs/M3-ROUTING.md`）——这批题有天花板效应，
+2. ~~**仓库外 Agent（M2）**~~：已做——`src/agentops_harness/ports.py` 两个 Protocol，`examples/booking/` 一个不在仓库里的业务（内存世界 + JSON 账本），八个场景含四种故障。见 §2.18。下一步是让第三个人写自己的 world：现在的例子仍然是我写的，只是写在了另一侧；
+3. ~~**公开 alpha（M3）**~~：已做——改名（发行名 `agentops-harness`、导入名 `agentops_harness`，
+   避开 PyPI 上已占用的 `agentops`）、`pyproject.toml` + MIT 许可证、录制默认脱敏、轨迹页只监听本机。见 §2.19 与 §2.20。
+   下一步是把它真正发出去，然后数一数有几个人装了；
+4. **MCP 化工具层**：把六个工具做成一个 MCP Server，外部 Agent 可以直接接；
+5. ~~**模型路由**~~：已做「省钱不掉分」的一半（`docs/M3-ROUTING.md`）——这批题有天花板效应，
    两边都能过，所以只证明了便宜模型够用；真正的问题「难题该升级给谁」需要一批有区分度的题（见上一条）。
    过程中发现必须先量输出预算：见 §2.13；
-5. ~~**轨迹对比视图**~~：已做（M4，`GET /api/compare` + 页面并排面板 + 步骤序列 diff，见 §2.11）。
+6. ~~**轨迹对比视图**~~：已做（M4，`GET /api/compare` + 页面并排面板 + 步骤序列 diff，见 §2.11）。
 
 明确不做：K8s、LangChain 全家桶、自研向量库、微服务拆分。这些与本项目要证明的东西无关。

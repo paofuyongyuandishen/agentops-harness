@@ -14,12 +14,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.config import Budget, load_settings        # noqa: E402
-from agentops.llm import OpenAICompatClient               # noqa: E402
-from agentops.runtime import AgentRuntime, SimulatedCrash  # noqa: E402
-from agentops.scripted_runner import PendingAwareScriptedClient, attach_issued_hook  # noqa: E402
-from agentops.store import Store                          # noqa: E402
-from agentops.tasks import load_tasks                     # noqa: E402
+from agentops_harness.config import Budget, load_settings        # noqa: E402
+from agentops_harness.llm import OpenAICompatClient               # noqa: E402
+from agentops_harness.runtime import AgentRuntime, SimulatedCrash  # noqa: E402
+from agentops_harness.scripted_runner import PendingAwareScriptedClient, attach_issued_hook  # noqa: E402
+from agentops_harness.store import Store                          # noqa: E402
+from agentops_harness.tasks import load_tasks                     # noqa: E402
 
 
 def build_client(scripts: dict, task_id: str, snap: dict | None, group: str = "A",

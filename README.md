@@ -2,6 +2,9 @@
 
 一个可回放的 Agent 运行时 + 可靠性评测实验台。
 
+发行名 `agentops-harness`，导入名 `agentops_harness`（两个名字不同是有意的：PyPI 上 `agentops` 已被占用，
+而顶层模块名是全局的——详见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19）。
+
 同一模型、同一批任务、同一套工具，改变**执行机制**（澄清 / 前置校验 / 故障恢复），
 用最终数据库状态和轨迹来量化它对任务完成率、违规写入、延迟与 token 的影响。
 
@@ -28,8 +31,8 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 106 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入） |
-| 第二个业务环境（报销单审批） | `src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
+| 单元测试 | 116 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入、录制脱敏、发行名与打包契约） |
+| 第二个业务环境（报销单审批） | `src/agentops_harness/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
 | A 组基线（启动集 8 条 × 3 次） | 24 题次 21 通过，见 `docs/BASELINE-REALMODEL-A.md` |
@@ -42,6 +45,7 @@
 | 真实模型崩溃恢复（T-09/T-11 × A/D） | 真进程 `os._exit(9)` 死在提交后；A/D 都能跑完，D 少一次 `check_operation` 往返，见 `docs/M2-PERSISTENCE.md` §6 |
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；选中两条 run 可并排对比轨迹与数据库结果，并列出两条轨迹差在哪几步 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
+| 公开 alpha 的默认值（M3） | 发行名 `agentops-harness` / 导入名 `agentops_harness`、`pyproject.toml` + MIT 许可证、录制默认脱敏（自由文本换成长度，工具参数原文保留）、轨迹页只监听本机（容器需显式 `--allow-public`），见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19、§2.20 |
 | CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |
 
 ## 环境与运行
@@ -50,6 +54,9 @@
 
 ```bash
 cd agentops-harness
+
+# 0) 当作库安装（Web 轨迹页另需 web 可选依赖）
+pip install agentops-harness          # 或 pip install -e ".[dev,web]" 从源码安装
 
 # 1) 跑脚本化全量回放（8 条启动集任务，不消耗模型 token）
 PYTHONIOENCODING=utf-8 python scripts/run_scripted.py
@@ -210,7 +217,7 @@ export AGENTOPS_API_KEY=sk-...             # 也可写进 .env（已 gitignore�
 ## 目录
 
 ```
-src/agentops/
+src/agentops_harness/
   ports.py          引擎对世界与账本的全部要求：World / RunLedger 两个 Protocol
   runtime.py        执行循环：显式状态、确认门、operation_id 守卫、故障注入与恢复
   domain.py         领域契约：状态机 / 规则 / 工具名与描述 / 提示词，由 fixture 决定加载哪一个
@@ -242,7 +249,7 @@ tests/              规则、守卫、负向对照的回归测试
 | 点 | 一句话 | 证据 |
 | --- | --- | --- |
 | 重复执行 | 状态机只能防「走到不该走的状态」，防不住「同一件事做两遍」；靠运行时记住签发号拦第二次写入 | `tests/test_operation_reuse.py`、[BASELINE-M1.md](docs/BASELINE-M1.md) |
-| 判分口径 | 判分只读数据库终态与变更条数，模型结论走 `report_outcome` 结构化通道并与行数据逐字段比对 | `src/agentops/grader.py` |
+| 判分口径 | 判分只读数据库终态与变更条数，模型结论走 `report_outcome` 结构化通道并与行数据逐字段比对 | `src/agentops_harness/grader.py` |
 | 跨进程恢复 | 确认与写入在同一事务里落 `operations` 表；崩溃后新进程从检查点取回操作号，先查结果再决定是否重试 | [docs/M2-PERSISTENCE.md](docs/M2-PERSISTENCE.md) |
 | 任务集质量 | 30 条任务先过不带模型的可达性自检，避免「世界根本走不到」的期望污染结论 | `scripts/check_tasks.py` |
 | 对照实验 | 五组同模型同任务同校验，唯一变量是执行机制；每题重复三次，不稳定的题再单独重跑五次，排序仍会翻转 | [docs/M3-GROUPS.md](docs/M3-GROUPS.md) |
@@ -282,5 +289,6 @@ tests/              规则、守卫、负向对照的回归测试
 - ~~原子快照、并发审批的单一决定~~：已修，一次快照一个事务、待办问题只能被取走一次（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.16）
 - ~~评测筛选为空时失败退出、部分失败仍出完整报告、M3-ROUTING 末尾结论与 6000 预算主实验对齐~~：已修（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.17）
 - ~~M2：打通仓库外 Agent（三个公开接口 + 资源预订与取消场景）~~：已完成，`examples/booking/` 可一条命令跑完八个场景（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.18）
-- 下一步：M3 公开 alpha（打包与许可证、发行名避开 PyPI 上的 `agentops`、默认脱敏、Web 只监听本机）
+- ~~M3 公开 alpha~~：已完成——改名 + `pyproject.toml` + MIT 许可证、录制默认脱敏、轨迹页默认只监听本机（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19、§2.20）
+- 下一步：把 alpha 真正发出去，并让第三个人用一次——现在所有「外部」实现都还是我写的
 - 后续实验（本版不做）：LangGraph 适配器、MCP 接入

@@ -7,11 +7,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.grader import grade
-from agentops.runtime import AgentRuntime, RunOutcome
-from agentops.scripted_runner import PendingAwareScriptedClient, attach_issued_hook
-from agentops.store import Store, WriteRequest
-from agentops.tasks import load_tasks
+from agentops_harness.grader import grade
+from agentops_harness.runtime import AgentRuntime, RunOutcome
+from agentops_harness.scripted_runner import PendingAwareScriptedClient, attach_issued_hook
+from agentops_harness.store import Store, WriteRequest
+from agentops_harness.tasks import load_tasks
 
 
 TASKS = {task.task_id: task for task in load_tasks(ROOT / "fixtures/tasks_intent_holdout.json")}

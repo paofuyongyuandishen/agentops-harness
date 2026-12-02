@@ -363,7 +363,26 @@ def index() -> str:
     return PAGE
 
 
-def serve(host: str = "127.0.0.1", port: int = 8848) -> None:
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def serve(host: str = "127.0.0.1", port: int = 8848, *,
+          allow_public: bool = False) -> None:
+    """Start the viewer on loopback unless somebody says otherwise, out loud.
+
+    This page has no login and shows whole traces: every message, every tool argument,
+    the state of the simulated world. Binding it to 0.0.0.0 by default would put that
+    on whatever network the machine is attached to, and the failure would be silent --
+    the page looks the same to whoever finds it.
+
+    So a non-loopback host is refused rather than warned about: a warning in a log file
+    is not a decision, and the container that needs 0.0.0.0 has to pass --allow-public.
+    """
+    if host not in _LOOPBACK and not allow_public:
+        raise SystemExit(
+            f"refusing to listen on {host}: the trace viewer has no authentication and"
+            " shows full run traces. Use 127.0.0.1, or pass --allow-public if this is a"
+            " container behind your own network boundary.")
     import uvicorn
     uvicorn.run(app, host=host, port=port, log_level="info")
 

@@ -7,12 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
-from agentops.config import Budget
-from agentops.runtime import AgentRuntime
-from agentops.domain import WriteRequest
-from agentops.domains.desk import LEGAL_TRANSITIONS
-from agentops.store import Store
-from agentops.tasks import TaskSpec
+from agentops_harness.config import Budget
+from agentops_harness.runtime import AgentRuntime
+from agentops_harness.domain import WriteRequest
+from agentops_harness.domains.desk import LEGAL_TRANSITIONS
+from agentops_harness.store import Store
+from agentops_harness.tasks import TaskSpec
 
 FX = ROOT / 'fixtures' / 'desk_base.json'
 TARGETS = sorted(LEGAL_TRANSITIONS) + ['provisioning']

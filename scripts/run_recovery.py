@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "scripts" / "durable_worker.py"
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.grader import evaluate_claim  # noqa: E402
+from agentops_harness.grader import evaluate_claim  # noqa: E402
 
 
 def phase(name, db, task, group, answer=""):

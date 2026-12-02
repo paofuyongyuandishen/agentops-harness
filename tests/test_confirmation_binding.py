@@ -9,10 +9,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.runtime import AgentRuntime
-from agentops.scripted_runner import PendingAwareScriptedClient, attach_issued_hook
-from agentops.store import Store
-from agentops.tasks import Fault, TaskSpec
+from agentops_harness.runtime import AgentRuntime
+from agentops_harness.scripted_runner import PendingAwareScriptedClient, attach_issued_hook
+from agentops_harness.store import Store
+from agentops_harness.tasks import Fault, TaskSpec
 
 
 PROPOSAL = {

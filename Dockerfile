@@ -20,4 +20,7 @@ RUN mkdir -p /app/runs/web
 
 EXPOSE 8848
 
-CMD ["python", "scripts/serve_web.py", "--host", "0.0.0.0", "--port", "8848"]
+# The viewer has no authentication. Inside a container it has to listen on 0.0.0.0 to be
+# reachable through a published port, so the flag says so explicitly instead of the default
+# quietly doing it. Publish the port only on 127.0.0.1 (see docker-compose.yml).
+CMD ["python", "scripts/serve_web.py", "--host", "0.0.0.0", "--allow-public", "--port", "8848"]

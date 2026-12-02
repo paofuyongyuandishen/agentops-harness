@@ -18,9 +18,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from agentops import Expected, AgentRuntime, TaskSpec, serves_both  # noqa: E402
-from agentops.grader import grade  # noqa: E402
-from agentops.scripted_runner import PendingAwareScriptedClient, attach_issued_hook  # noqa: E402
+from agentops_harness import Expected, AgentRuntime, TaskSpec, serves_both  # noqa: E402
+from agentops_harness.grader import grade  # noqa: E402
+from agentops_harness.scripted_runner import PendingAwareScriptedClient, attach_issued_hook  # noqa: E402
 
 from .domain import TOOLS  # noqa: E402
 from .ledger import JsonLedger, RemoteAgent  # noqa: E402

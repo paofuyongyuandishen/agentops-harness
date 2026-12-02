@@ -1,6 +1,6 @@
 """The harness against a business it was not written for.
 
-Every other test in this suite runs against `agentops.store.Store`: one SQLite file that
+Every other test in this suite runs against `agentops_harness.store.Store`: one SQLite file that
 holds the business rows and the run ledger in the same transaction. These do not. The
 bookings live in `examples/booking`, behind an object that answers seven questions, and
 the runs are saved to a JSON file. If the engine needs anything more than those two
@@ -16,10 +16,10 @@ sys.path.insert(0, str(ROOT / "src"))
 # The example lives beside the tests, not inside src: importing it needs the repo root.
 sys.path.insert(0, str(ROOT))
 
-from agentops import AgentRuntime, Expected, TaskSpec, serves_both  # noqa: E402
-from agentops.domain import WriteRequest  # noqa: E402
-from agentops.grader import grade  # noqa: E402
-from agentops.scripted_runner import (  # noqa: E402
+from agentops_harness import AgentRuntime, Expected, TaskSpec, serves_both  # noqa: E402
+from agentops_harness.domain import WriteRequest  # noqa: E402
+from agentops_harness.grader import grade  # noqa: E402
+from agentops_harness.scripted_runner import (  # noqa: E402
     PendingAwareScriptedClient, attach_issued_hook)
 
 from examples.booking.domain import DOMAIN, TOOLS, check_rules  # noqa: E402

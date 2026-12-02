@@ -22,8 +22,8 @@ os.environ["AGENTOPS_WEB_RUNS"] = str(ROOT / "runs" / "_concurrent")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from agentops.store import Store  # noqa: E402
-from agentops.web import app  # noqa: E402
+from agentops_harness.store import Store  # noqa: E402
+from agentops_harness.web import app  # noqa: E402
 
 FIXTURE = ROOT / "fixtures" / "desk_base.json"
 

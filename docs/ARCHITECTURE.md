@@ -277,12 +277,12 @@ PYTHONIOENCODING=utf-8 python -m pytest tests/test_durable.py -q
 ## 12. 领域层（第二个业务环境）
 
 整套机制里唯一与业务有关的是六个角色、一个状态机、一组规则和一套措辞。它们全部收进
-`src/agentops/domain.py` 的 `Domain` 数据类，每个业务一个模块：
+`src/agentops_harness/domain.py` 的 `Domain` 数据类，每个业务一个模块：
 
 ```
-src/agentops/domain.py        Domain 契约 + 按 fixture 选择领域（get / for_fixture）
-src/agentops/domains/desk.py    软件访问工单：7 个状态、7 条规则、六个工具名与提示词
-src/agentops/domains/expense.py 报销单：6 个状态、9 条规则、六个工具名与提示词
+src/agentops_harness/domain.py        Domain 契约 + 按 fixture 选择领域（get / for_fixture）
+src/agentops_harness/domains/desk.py    软件访问工单：7 个状态、7 条规则、六个工具名与提示词
+src/agentops_harness/domains/expense.py 报销单：6 个状态、9 条规则、六个工具名与提示词
 ```
 
 | `Domain` 字段 | 谁在用 | 说明 |
@@ -312,7 +312,7 @@ src/agentops/domains/expense.py 报销单：6 个状态、9 条规则、六个�
 
 ## 13. Web 层与轨迹页（M4）
 
-`src/agentops/web.py` 是一层很薄的 FastAPI 包装，把 CLI 的「跑一次」变成「可以暂停、可以从页面续跑」。
+`src/agentops_harness/web.py` 是一层很薄的 FastAPI 包装，把 CLI 的「跑一次」变成「可以暂停、可以从页面续跑」。
 
 | 接口 | 作用 |
 | --- | --- |
@@ -383,7 +383,7 @@ python -m pytest tests/test_web.py -q
 
 ### 引擎真正要求的三样东西
 
-`src/agentops/ports.py` 把这三样写成两个 Protocol。它们不是新增的抽象层，只是把已经在用的调用点写清楚。
+`src/agentops_harness/ports.py` 把这三样写成两个 Protocol。它们不是新增的抽象层，只是把已经在用的调用点写清楚。
 
 | 端口 | 回答什么 | 谁实现 |
 | --- | --- | --- |
@@ -410,7 +410,7 @@ port 的 docstring 里写了两条实现必须遵守的规矩，两条都是关�
 等于引擎认识「desk」「expense」这两个字。现在是：
 
 ```python
-from agentops import Domain, register
+from agentops_harness import Domain, register
 register(MY_DOMAIN, fixture_prefix="booking_")   # 前缀可选，默认 slug + "_"
 ```
 
@@ -434,4 +434,51 @@ register(MY_DOMAIN, fixture_prefix="booking_")   # 前缀可选，默认 slug + 
 `bump_version` 不在任何一个端口里。runtime 用它注入「读完之后别人改了这条记录」，是引擎唯一一处超出两个 Protocol 的调用；
 仓库外的 world 可以不实现，代价是这一种故障跑不了。`JsonLedger` 的原子性也比 `Store` 弱一档：单进程内锁 + rename 够用，
 两个进程共享同一个 JSON 文件就不够了——文件系统没有给「检查-再写」。这两点都写在代码的 docstring 里，而不是留给读者去猜。
+
+## 15. 发行与默认安全（M3 公开 alpha）
+
+这一节回答两件事：**别人怎么装上它**，以及**它默认会替别人保护什么**。
+
+### 名字
+
+| | 值 | 为什么 |
+| --- | --- | --- |
+| 发行名（PyPI） | `agentops-harness` | `agentops` 已被占用（`GET /pypi/agentops/json` 返回 200）；顶层模块名是全局的，撞了之后报错会出现在别人的代码里 |
+| 导入名 | `agentops_harness` | 与发行名不同是有意的：发行名要能被搜到，导入名要能 `import`，PyPI 允许两者不一致 |
+| console script | `agentops-harness eval` / `serve` / `version` | 三个子命令分别转发评测入口、起轨迹页、打印版本 |
+
+`pyproject.toml` 里还钉了两条容易漏的：`package-data` 必须带 `db/*.sql`（否则装出来的包没有 schema），
+`requires-python >= 3.11`（代码里用了 `X | None` 与 `match`-级语法）。
+
+### 默认脱敏
+
+`RecordingClient` 写下的 `fixtures/cassettes/*.jsonl` 会进提交，里面原本是完整的请求与响应。
+现在默认把**自由文本**换成它的长度，只保留结构：
+
+```python
+_FREE_TEXT = ("content", "reasoning_content")
+
+def _scrub_text(value):
+    """A string becomes its length: the exchange stays readable, the words do not."""
+    if not isinstance(value, str) or not value:
+        return value
+    return f"[redacted {len(value)} chars]"
+```
+
+工具调用的参数**一个字都不改**——回放要重放它们、判分器要读它们，掩掉之后文件看起来安全却什么也证明不了。
+需要录一份原文时显式 `redact=False` 或 `AGENTOPS_CASSETTE_REDACT=0`，那是一个当场的决定。
+
+### 轨迹页只监听本机
+
+`web.serve(host="127.0.0.1", port=8848, *, allow_public=False)`：非 loopback 且没显式 `allow_public` 时直接 `SystemExit`。
+页面没有登录，展示的是整条 trace。容器里必须监听 `0.0.0.0` 才能被发布端口访问，所以 Dockerfile 显式传 `--allow-public`，
+`docker-compose.yml` 把发布端口收成 `127.0.0.1:8848:8848`——**容器内全开、宿主机只发本机**。
+
+### 打包这里没有验证过什么
+
+这台机器没有网络，`pip wheel .` 与 `pip install -e .` 都跑不起来。
+`tests/test_packaging.py` 用「读 `pyproject.toml` + import 检查」代替安装验证：
+发行名、版本一致性、`package-data` 里的 schema 文件真的含 `CREATE TABLE`、console script 指向可调用对象、
+依赖列表恰为 `["pydantic>=2"]`。这比真装一遍弱一档，测试 docstring 里写明了这一点。
+
 

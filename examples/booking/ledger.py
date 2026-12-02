@@ -1,6 +1,6 @@
 """The other half of the port: the run ledger, kept in a JSON file.
 
-`agentops.store.Store` keeps both the world and the runs inside one SQLite file. This
+`agentops_harness.store.Store` keeps both the world and the runs inside one SQLite file. This
 example splits them: the bookings live behind `RemoteBookingWorld`, the run history lives
 here, and neither knows about the other. `RemoteAgent` below is the single object the
 engine actually receives -- it answers the world questions by delegating and the ledger

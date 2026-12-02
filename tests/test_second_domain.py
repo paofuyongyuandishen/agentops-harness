@@ -19,15 +19,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops import domain as domain_mod  # noqa: E402
-from agentops.domain import WriteRequest  # noqa: E402
-from agentops.domains import desk  # noqa: E402
-from agentops.domains import expense  # noqa: E402
-from agentops.grader import grade  # noqa: E402
-from agentops.runtime import AgentRuntime  # noqa: E402
-from agentops.scripted_runner import PendingAwareScriptedClient, load_scripts  # noqa: E402
-from agentops.store import Store  # noqa: E402
-from agentops.tasks import load_tasks  # noqa: E402
+from agentops_harness import domain as domain_mod  # noqa: E402
+from agentops_harness.domain import WriteRequest  # noqa: E402
+from agentops_harness.domains import desk  # noqa: E402
+from agentops_harness.domains import expense  # noqa: E402
+from agentops_harness.grader import grade  # noqa: E402
+from agentops_harness.runtime import AgentRuntime  # noqa: E402
+from agentops_harness.scripted_runner import PendingAwareScriptedClient, load_scripts  # noqa: E402
+from agentops_harness.store import Store  # noqa: E402
+from agentops_harness.tasks import load_tasks  # noqa: E402
 
 TASKS = ROOT / "fixtures" / "tasks_expense.json"
 SCRIPTS = ROOT / "fixtures" / "scripts_expense.json"

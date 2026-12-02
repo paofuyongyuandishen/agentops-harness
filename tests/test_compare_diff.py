@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from agentops.web import _diff_sequences, _label  # noqa: E402
+from agentops_harness.web import _diff_sequences, _label  # noqa: E402
 
 
 def test_diff_keeps_only_what_one_side_did():

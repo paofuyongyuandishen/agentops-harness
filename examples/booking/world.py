@@ -14,8 +14,8 @@ from __future__ import annotations
 import copy
 from datetime import datetime, timezone
 
-from agentops.domain import WriteRequest
-from agentops.errors import DomainError, ErrorClass
+from agentops_harness.domain import WriteRequest
+from agentops_harness.errors import DomainError, ErrorClass
 
 from .domain import DOMAIN, LEGAL_TRANSITIONS
 

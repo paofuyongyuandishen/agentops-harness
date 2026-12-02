@@ -19,7 +19,7 @@ os.environ["AGENTOPS_WEB_RUNS"] = str(ROOT / "runs" / "_webtest")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from agentops.web import PAGE, app  # noqa: E402
+from agentops_harness.web import PAGE, app  # noqa: E402
 
 
 def _wait(client, run_id, on_pending=None,limit=60):
