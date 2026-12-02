@@ -316,7 +316,11 @@ def submit_input(run_id: str, body: InputIn) -> dict:
     if snap is None:
         store.close()
         raise HTTPException(404, "没有这个 run")
-    pending = snap.get("pending") or {}
+    # The claim is what makes this endpoint safe to press twice: it is a single exclusive
+    # take of the pending record, so exactly one request ever acts on one question. Reading
+    # snap["pending"] and then deciding would let two people accept and decline at the same
+    # moment, and the run would end in whichever state arrived last.
+    pending = store.claim_pending(run_id)
     if not pending:
         store.close()
         raise HTTPException(409, "该 run 当前没有等待输入")
@@ -341,8 +345,13 @@ def submit_input(run_id: str, body: InputIn) -> dict:
             if body.decision not in ("accept", "decline"):
                 raise HTTPException(400, "这个 run 在等一个确认，decision 必须是 accept 或 decline")
             runtime.deliver_confirmation(body.decision)
-    except RuntimeError as exc:
+    except (RuntimeError, HTTPException) as exc:
+        # The decision was taken but not used: hand the question back so it can still be
+        # answered. A rejection that eats the question is worse than no rejection.
+        store.release_pending(run_id, pending, snap["status"])
         store.close()
+        if isinstance(exc, HTTPException):
+            raise
         raise HTTPException(409, str(exc)) from exc
     runtime._persist()
     _spawn(run_id, runtime, resume=True)

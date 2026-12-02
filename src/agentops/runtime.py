@@ -177,11 +177,17 @@ class AgentRuntime:
         self.started = now
 
     def _persist(self) -> None:
+        """Write the run's whole state as one row-and-steps moment.
+
+        Messages, counters, the pending decision and the step log used to be saved by
+        different statements. A process that died between them left a run whose halves
+        disagreed, and the resume picked whichever half it read first. One transaction means
+        the only states a later process can find are ones this one actually was in.
+        """
         self._bank_wall_time()
-        self.store.save_run(self.run_id, self.group, self.task.task_id, self.status,
-                            self.messages, [s.as_row() for s in self.steps])
-        self.store.save_state(self.run_id, status=self.status, state=self.export_state(),
-                              pending=self.pending, answer=self.answer)
+        self.store.save_snapshot(self.run_id, self.group, self.task.task_id, self.status,
+                                 self.messages, [s.as_row() for s in self.steps],
+                                 self.export_state(), pending=self.pending, answer=self.answer)
 
     # -- suspend / resume -------------------------------------------------
     @classmethod

@@ -384,6 +384,51 @@ git hash-object $f; done` 逐文件比内容才现形；`git update-index --real
 仍然红着，因为它断言的是 `reason == "max_tokens"`，而代码还在报 `max_steps`——
 一个真话，但说的是错的闸门，比不说更糟：它会把排查引到错的方向。
 
+### 2.16 两条语句之间的那段时间，也是一个状态
+
+M1 剩下两件事都属于同一类：**两件本该原子的事，被我写成了先后两步**。
+
+第一件在存盘。`_persist()` 原本连着调 `save_run()` 和 `save_state()`，而 `save_run()` 里面是三条独立语句：
+先 `UPDATE runs`，再 `DELETE FROM steps`，再逐条 `INSERT`。进程如果死在 DELETE 之后，
+下一个进程读到的是一份「run 行说跑了 12 步、步骤表里是 0 行」的快照——那不是任何时刻真实存在过的状态，
+是两条语句之间那个瞬间的化石。而且 `DELETE` 之后死掉的窗口最坏：轨迹全没了，只剩一个看起来正常的状态。
+
+修法是把「这一次快照」变成一次事务：`store.save_snapshot()` 里 `BEGIN IMMEDIATE` → 一条 `UPDATE runs` → `_replace_steps()` → `COMMIT`，
+`runtime._persist()` 只调它一个。**`except` 捕的是 `BaseException` 而不是 `Exception`**：
+注入的 `SimulatedCrash` 故意继承 `BaseException`，如果这里只捕 `Exception`，回滚会被跳过，
+事务留在开着——那正好是最需要回滚的那条路径。
+
+怎么证明？光「跑完还是对的」证明不了任何事，得让它在中间死。`tests/test_atomic_snapshot.py`
+把 `store._replace_steps` 换成「先真写一行，然后抛异常」的版本，再要求快照失败之后，
+messages / steps / state / status / pending 全部还是上一份，步骤表仍是 2 行。
+负向对照也做了：把 BEGIN/COMMIT 去掉再跑，第一条断言立刻红
+（`{'role': 'user', 'content': 'second'} != {'role': 'user', 'content': 'first'}`）——说明这条测试测的确实是事务，不是巧合。
+
+第二件在审批。`POST /api/runs/{id}/input` 先 `load_state()` 读出 `pending`，判断有没有在等输入，
+然后才 `deliver_confirmation()` 并写盘。两个人在同一秒按下 accept 与 decline：
+两个请求读到的是同一份 pending，两个都判「合法」，然后先后写入——
+**后写入的那个决定静默覆盖前一个**，run 停在最后一个按键想要的状态上。
+用户看到两个 200，系统只执行了一个，而且不一定是先按的那个。
+
+修法是把这个「读-判-写」压成一次独占的拿取：`store.claim_pending(run_id)` 在 `BEGIN IMMEDIATE` 里
+读 `pending_json`、立刻把它清空并把状态改回 `running`，然后提交。拿到 pending 的请求才继续，
+没拿到的直接 409「该 run 当前没有等待输入」。配套还需要 `release_pending()`：
+如果拿到的决定后来用不了（任务没了、参数不合法），必须把问题还回去——
+**一个把问题吃掉的拒绝，比不拒绝更糟**：run 会卡在 `running`、没人能再回答它。
+
+测试用了真线程 + `threading.Barrier(2)`，让两个相反的请求同时进临界区，断言
+`sorted(codes.values()) == [200, 409]`，并且无论谁赢，最终状态与变更数都只有一方生效。
+
+这一段里我写错过一次断言，值得记：decline 赢的那一支我原本断言 `record.status == "draft"`，
+实测是 `approved`，我第一反应是「代码有 bug」，查下去发现 `T-01` 的脚本在确认门之前
+就已经把工单推到 `approved` 了，测试的前提本身是错的。改成与「按下按钮之前抓的那份状态」比，
+断言变成「什么都没动」，既不依赖具体状态名，也更贴近真正要保证的那件事：
+**拒绝的用户看到的是提交前的世界**。
+
+教训：`threading` 之外没有别的办法能看见 check-then-act；单线程测试永远绿，
+而且它绿得很有说服力。凡是「先读一个状态、再根据它写」的接口，都要问一句：
+这两步之间，别人能不能进来。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，

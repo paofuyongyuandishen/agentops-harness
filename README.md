@@ -28,7 +28,7 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 86 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定） |
+| 单元测试 | 94 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批） |
 | 第二个业务环境（报销单审批） | `src/agentops/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
@@ -36,6 +36,7 @@
 | 五组对照（正式集 30 条 × 5 组 × 3 次） | 450 题次 435 通过；组间差距落在个别不稳定题上，合并复测后按噪声处理。违规写入 5 题次、不必要追问 0 题次、p95 延迟 11.1–14.0 秒，见 `docs/M3-GROUPS.md` |
 | 跨模型对照（flash vs v4-pro，各 150 题次） | 默认 1200 token 输出上限下 flash 147/150、pro 127/150；但 pro 有 64 次回复被上限截断（59 次既无内容也无工具调用），放大到 6000 后重跑才是可比结果，见 `docs/M3-ROUTING.md` |
 | 运行预算与恢复 | `max_tokens` 之前只写在配置里、没人检查；恢复后预算回默认、截断计数归零。现在四道闸门都在主循环里、都会说明是哪一道停的，且随 run 一起持久化，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.15 |
+| 原子快照与并发审批 | 一次快照是一个事务（`store.save_snapshot`），进程死在写轨迹中途会退回上一份快照而不是留下半份；`POST /api/runs/{id}/input` 用 `claim_pending` 独占取走待办，accept 与 decline 同时到达只有一个生效，另一个 409 并把问题还回去，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.16 |
 | 真实模型崩溃恢复（T-09/T-11 × A/D） | 真进程 `os._exit(9)` 死在提交后；A/D 都能跑完，D 少一次 `check_operation` 往返，见 `docs/M2-PERSISTENCE.md` §6 |
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；选中两条 run 可并排对比轨迹与数据库结果，并列出两条轨迹差在哪几步 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
@@ -269,5 +270,6 @@ tests/              规则、守卫、负向对照的回归测试
 - ~~第二个业务环境~~：已完成（报销单审批，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.14）
 - ~~模型路由~~：已做「省钱不掉分」的一半（见 [docs/M3-ROUTING.md](docs/M3-ROUTING.md)）
 - ~~输入预算只在配置里、不进主循环~~：已修，四道闸门统一在 `_check_budget()`，且恢复后仍然生效（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.15）
-- 下一步：原子快照（`save_run` 的 UPDATE/DELETE/INSERT 包进一个事务）、并发审批的单一决定、评测筛选为空时失败退出
+- ~~原子快照、并发审批的单一决定~~：已修，一次快照一个事务、待办问题只能被取走一次（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.16）
+- 下一步：评测筛选为空时失败退出、部分失败仍出完整报告、M3-ROUTING 末尾结论与 6000 预算主实验对齐
 - 后续实验（本版不做）：通用插件接口、MCP 接入

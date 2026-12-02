@@ -350,20 +350,104 @@ class Store:
 
     def save_run(self, run_id: str, group: str, task_id: str, status: str,
                  messages: list[dict], steps: list[dict]) -> None:
-        self.conn.execute(
-            "UPDATE runs SET status=?, messages_json=?, steps_json=?, updated_at=?"
-            " WHERE run_id=?",
-            (status, json.dumps(messages, ensure_ascii=False, default=str),
-             json.dumps(steps, ensure_ascii=False, default=str), _now(), run_id))
-        self.conn.execute("DELETE FROM steps WHERE run_id=?", (run_id,))
+        """Kept for callers that only have the trace to save; see save_snapshot()."""
+        self._write_run(run_id, status=status, messages=messages, steps=steps)
+
+    def save_snapshot(self, run_id: str, group: str, task_id: str, status: str,
+                      messages: list[dict], steps: list[dict], state: dict, *,
+                      pending: dict | None = None, answer: str | None = None) -> None:
+        """Everything a resumed run reads, written as one moment.
+
+        These used to be three statements: UPDATE the run row, DELETE the step log, INSERT
+        each step. A process that died between them left a row advertising five model calls
+        next to a table holding two, and which of the two the next process believed depended
+        on the order it happened to read them. The whole point of a snapshot is that there is
+        no such in-between state to resume from, so the writes share one transaction: either
+        all of it lands or none of it does.
+        """
+        conn = self.conn
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute(
+                "UPDATE runs SET status=?, messages_json=?, steps_json=?, state_json=?,"
+                " pending_json=?, answer=?, updated_at=? WHERE run_id=?",
+                (status, json.dumps(messages, ensure_ascii=False, default=str),
+                 json.dumps(steps, ensure_ascii=False, default=str),
+                 json.dumps(state, ensure_ascii=False, default=str),
+                 None if pending is None else json.dumps(pending, ensure_ascii=False,
+                                                         default=str),
+                 answer, _now(), run_id))
+            self._replace_steps(conn, run_id, steps)
+            conn.execute("COMMIT")
+        except BaseException:
+            # BaseException too: an injected crash is not an Exception, and it must not be
+            # able to leave a half-written snapshot behind just because it skipped the net.
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+
+    def _replace_steps(self, conn: sqlite3.Connection, run_id: str,
+                       steps: list[dict]) -> None:
+        conn.execute("DELETE FROM steps WHERE run_id=?", (run_id,))
         for s in steps:
-            self.conn.execute(
+            conn.execute(
                 "INSERT INTO steps(run_id, step_index, kind, name, payload, error_class,"
                 " latency_ms, tokens_in, tokens_out) VALUES (?,?,?,?,?,?,?,?,?)",
                 (run_id, s.get("step_index", 0), s.get("kind", ""), s.get("name"),
                  json.dumps(s.get("payload", {}), ensure_ascii=False, default=str),
                  s.get("error_class"), s.get("latency_ms", 0),
                  s.get("tokens_in", 0), s.get("tokens_out", 0)))
+
+    def _write_run(self, run_id: str, *, status: str, messages: list[dict],
+                   steps: list[dict]) -> None:
+        self.conn.execute(
+            "UPDATE runs SET status=?, messages_json=?, steps_json=?, updated_at=?"
+            " WHERE run_id=?",
+            (status, json.dumps(messages, ensure_ascii=False, default=str),
+             json.dumps(steps, ensure_ascii=False, default=str), _now(), run_id))
+        self._replace_steps(self.conn, run_id, steps)
+
+    def claim_pending(self, run_id: str) -> dict | None:
+        """Take the decision this run is waiting for, if there still is one.
+
+        Two people can press accept and decline within the same second. Reading the pending
+        record and then acting on it is a check-then-act race: both requests read the same
+        pending, both deliver, and the second decision silently overwrites the first -- the
+        run ends in whichever state the loser wanted. BEGIN IMMEDIATE makes the take
+        exclusive, so one request gets the pending record and every other request finds an
+        empty hand and can say so.
+        """
+        conn = self.conn
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            row = conn.execute("SELECT pending_json FROM runs WHERE run_id=?",
+                               (run_id,)).fetchone()
+            if row is None or not row["pending_json"]:
+                conn.execute("COMMIT")
+                return None
+            pending = json.loads(row["pending_json"])
+            conn.execute("UPDATE runs SET pending_json=NULL, status='running', updated_at=?"
+                         " WHERE run_id=?", (_now(), run_id))
+            conn.execute("COMMIT")
+            return pending
+        except BaseException:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+
+    def release_pending(self, run_id: str, pending: dict, status: str) -> None:
+        """Give the decision back if delivering it turned out to be impossible.
+
+        Without this, a rejected input would consume the question it was answering: the run
+        would sit in "running" with nothing to answer and nobody to answer it.
+        """
+        self.conn.execute(
+            "UPDATE runs SET pending_json=?, status=?, updated_at=? WHERE run_id=?",
+            (json.dumps(pending, ensure_ascii=False, default=str), status, _now(), run_id))
 
     def save_checkpoint(self, run_id: str, label: str, state: dict) -> None:
         self.conn.execute(

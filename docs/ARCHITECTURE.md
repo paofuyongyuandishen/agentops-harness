@@ -208,6 +208,11 @@ PYTHONIOENCODING=utf-8 python scripts/make_report.py     # 重算 docs/BASELINE-
 - **预算与计数属于 run，不属于进程。** `runs.config_json` 里的预算、`state_json.wall_used_ms` 里的已花墙钟、
   `truncated_calls` 这类计数，恢复时都从数据库读回来（`Budget.from_dict`）。否则「恢复」会悄悄变成
   「同一个 run id 下的另一次 run」，上限与统计只剩装饰作用。
+- **一次快照就是一个事务。** `_persist()` 只调 `store.save_snapshot()`，里面 `BEGIN IMMEDIATE` → `UPDATE runs` → 重写 `steps` → `COMMIT`。
+  拆成「先 UPDATE run 行、再 DELETE 步骤、再逐条 INSERT」时，进程死在中间会留下一份从没存在过的快照
+  （run 行说 12 步、步骤表 0 行）。捕获用 `BaseException`：注入的 `SimulatedCrash` 不是 `Exception`，只捕 `Exception` 会把回滚跳过去。
+- **在等什么，只能被拿走一次。** `store.claim_pending()` 在 `BEGIN IMMEDIATE` 里读 `pending_json` 并立刻清空、状态改回 `running`，
+  所以 accept 与 decline 同时到达时只有一个请求拿得到问题，另一个 409。决定用不了就 `release_pending()` 还回去。
 - **写前持久化。** assistant 的 tool_calls 一落进 messages 就立刻 `_persist()`，所以"死在写入中途"的进程会留下"哪次调用在飞"的痕迹；故障计数器（`write_attempts`）也在崩溃前落盘，否则恢复进程会把同一个注入故障再撞一次。
 - **悬空调用必须补齐。** 进程死在调用进行中时，assistant 消息里有调用、却没有对应的 tool 回复；这种对话喂回模型是非法的。`_fill_dangling()` 补的是**事实**而不是一句"未知"：
   - 有已提交的 operation 记录 → 补 `recovered_after_resume` + 真实结果；
