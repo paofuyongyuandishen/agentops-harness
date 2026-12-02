@@ -120,13 +120,12 @@ def test_the_runtime_reads_the_version_when_the_person_agrees(store):
     assert issued_messages(runtime)[-1]["record_version"] == 3
 
 
-def test_a_submission_that_disagrees_with_the_reading_never_reaches_the_world(store):
-    """A wrong number at approval time is refused at submission time.
+def test_a_wrong_number_is_tolerated_when_nothing_decided_on_moved(store):
+    """The model sent 2, the runtime read 3, and the ticket is exactly as approved.
 
-    Before this guard the number flowed straight into RULE-VERSION-MATCH, which compares
-    the record with whatever the caller said. Now the runtime compares the caller with
-    what it read, so the refusal names the real disagreement instead of quietly
-    evaluating a request against a state its sender never saw.
+    This is the case the counter guards in scripts/measure_guard_precision.py get wrong 87
+    times out of 116: the number disagrees, nothing the person decided on moved, and the
+    write is the write they approved. It is refused only when the facts have moved.
     """
     client = PendingAwareScriptedClient([write(expected_version=2),
                                         write(operation_id="PENDING", expected_version=2)])
@@ -134,12 +133,38 @@ def test_a_submission_that_disagrees_with_the_reading_never_reaches_the_world(st
     attach_issued_hook(runtime, client)
     result = runtime.run()
 
+    assert "RULE-VERSION-MATCH" not in result.violations
+    ignored = [step for step in result.steps if step.name == "version_claim_ignored"]
+    assert ignored and ignored[0].payload["held_version"] == 3
+    assert ignored[0].payload["submitted_version"] == 2
+    assert len(store.list_changes("T-3001")) == 1
+    assert store.get_record("T-3001")["status"] == "provisioning"
+
+
+def test_without_held_facts_the_number_is_all_there_is_to_check(store):
+    """A caller that only held the counter still gets the counter check.
+
+    Direct callers -- scripts/check_tasks.py, the measurement script's counter policies --
+    never hold facts. For them a disagreeing number is the only signal available, so it is
+    refused rather than ignored.
+    """
+    client = PendingAwareScriptedClient([write(expected_version=2)])
+    runtime = AgentRuntime(store, client, task(), durable=True)
+    assert runtime.run().status == "waiting_for_confirmation"
+    runtime.deliver_confirmation("accept")
+    # A counter-only caller: the approval recorded a number and no facts.
+    runtime.held_facts = None
+    runtime.registry.held_facts = None
+
+    client2 = PendingAwareScriptedClient([write(operation_id="PENDING", expected_version=2)])
+    client2.note_issued(runtime.issued_operation)
+    runtime.client = client2
+    result = runtime.resume_run()
+
+    # Same submission as the test above, one difference: nothing was held but the counter,
+    # so there is nothing to compare the decision against and the number is all there is.
     assert "RULE-VERSION-MATCH" in result.violations
-    stale = [step for step in result.steps if step.name == "stale_proposal"]
-    assert stale and stale[0].payload["held_version"] == 3
-    assert stale[0].payload["submitted_version"] == 2
     assert not store.list_changes("T-3001")
-    assert store.get_record("T-3001")["status"] != "provisioning"
 
 
 def test_the_reading_survives_a_process_boundary(store):
@@ -148,6 +173,11 @@ def test_the_reading_survives_a_process_boundary(store):
     If the reading is not written down, the second process has nothing to compare
     against and the guard degrades to trusting the caller again -- which is the
     property this whole exercise is trying to stop depending on.
+
+    Both halves of the reading have to cross the boundary: the counter, and the facts
+    the person actually decided on. A counter on its own would let the resumed process
+    refuse this write for a reason nobody cares about -- nobody changed anything the
+    person approved, only the number used to notice changes.
     """
     spec = task()
     first = AgentRuntime(store, PendingAwareScriptedClient([write()]), spec, durable=True)
@@ -156,16 +186,23 @@ def test_the_reading_survives_a_process_boundary(store):
     snapshot = store.load_state(first.run_id)
 
     assert snapshot["state"]["held_version"] == 3
+    assert snapshot["state"]["held_facts"] == {"status": "approved",
+                                               "approval_state": "approved",
+                                               "actor": "E-1001"}
     store.bump_version("T-3001")
     client = PendingAwareScriptedClient([write(operation_id="PENDING")], start_index=0)
     client.note_issued(first.issued_operation)
     resumed = AgentRuntime.from_state(store, client, spec, snapshot)
     assert resumed.held_version == 3
     assert resumed.registry.held_version == 3
+    assert resumed.held_facts["status"] == "approved"
+    assert resumed.registry.held_facts["status"] == "approved"
 
     result = resumed.resume_run()
-    assert not store.list_changes("T-3001")
-    assert store.get_record("T-3001")["status"] != "provisioning"
+    assert result.status != "waiting_for_confirmation"
+    assert [change["operation_id"] for change in store.list_changes("T-3001")] == [
+        first.issued_operation]
+    assert store.get_record("T-3001")["status"] == "provisioning"
 
 
 def test_a_settled_write_releases_the_reading(store):

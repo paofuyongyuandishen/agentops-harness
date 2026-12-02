@@ -232,4 +232,7 @@ DOMAIN = Domain(
     resource_field="app_id",
     person_field="employee_id",
     actor_field="requester_id",
+    # No decision_fields here on purpose: every desk rule reads the status, the approval
+    # state, the requester or the app, and the three structural facts already cover them.
+    # Adding a column no rule reads would only make the guard refuse more often.
 )

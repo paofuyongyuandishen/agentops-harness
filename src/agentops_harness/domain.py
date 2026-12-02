@@ -7,7 +7,7 @@ that is really "one business's vocabulary" belongs here instead.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from .errors import ErrorClass
@@ -29,6 +29,12 @@ class WriteRequest:
     # the record moves in between, only this one can tell. Rules that decide whether a
     # write is safe compare against version_checked, never against the claim.
     held_version: int | None = None
+    # The decision facts the runtime read at the same instant: the status, the approval
+    # state, the actor and whatever fields this business's rules actually read. A counter
+    # is not evidence of safety -- a writer that never bumps it walks straight past a
+    # version guard (see scripts/measure_guard_precision.py). These are the things a person
+    # said yes to, so a world compares them before it lets the write land.
+    held_facts: dict | None = None
 
     @property
     def version_checked(self) -> int:
@@ -53,6 +59,15 @@ class Problem:
 # because the mechanism under test (read, ask, confirm, write once, report, look up) is
 # what the harness is about.
 TOOL_ROLES = ("get", "search", "ask", "act", "report", "check")
+
+# How a drifted fact is named to a person. The three structural facts have words of their
+# own; anything a domain adds to decision_fields is quoted by its field name, because the
+# domain knows what the field means and the engine does not.
+_FIELD_LABELS = {"status": "状态", "approval_state": "审批状态", "actor": "经办人"}
+
+
+def _field_label(name: str) -> str:
+    return _FIELD_LABELS.get(name, name)
 
 
 @dataclass(frozen=True)
@@ -89,6 +104,14 @@ class Domain:
     default_target: str = "provisioning"
     # The rule a write fails when it names a version other than the one the runtime read.
     version_rule: str = "RULE-VERSION-MATCH"
+    # The fields beyond status / approval state / actor that this business's rules read,
+    # and therefore the fields a person is agreeing to when they approve a change. Empty
+    # means the structural three are the whole decision. Listing a field that no rule
+    # reads only makes the guard refuse more often, never less, so the list is a statement
+    # about the business, not a tuning knob.
+    decision_fields: tuple[str, ...] = ()
+    # The rule a write fails when one of those facts has moved since the person agreed.
+    facts_rule: str = "RULE-DECISION-FACTS"
 
     def describe_write(self, args: dict) -> str:
         return self.proposal_template.format(
@@ -100,7 +123,49 @@ class Domain:
 
     def rules(self, record: dict | None, resource: dict | None, actor_role: str,
               req: WriteRequest) -> list[Problem]:
+        if req.held_facts is not None:
+            drift = self.facts_drift(req.held_facts, record)
+            if drift:
+                return [Problem(ErrorClass.CONFLICT, self.facts_rule,
+                                self.facts_message(req.entity_id, drift))]
+            # Nothing the person decided on has moved, so the counter says nothing about
+            # this write. Withdraw it from the request rather than teach every domain rule
+            # to ignore it: the rules keep one staleness check, and on this path that
+            # check has already been made, against the facts instead of the counter.
+            req = replace(req,
+                          expected_version=int(record['version']),
+                          held_version=None)
         return list(self.check_rules(record, resource, actor_role, req))
+
+    def facts_drift(self, held: dict, record: dict | None) -> dict:
+        """Which of the facts a person approved no longer hold. Empty means none did."""
+        now = self.decision_facts(record)
+        return {name: (was, now.get(name))
+                for name, was in held.items() if now.get(name) != was}
+
+    def facts_message(self, entity_id: Any, drift: dict) -> str:
+        parts = [f"{_field_label(name)} 从 {was} 变成 {now}"
+                 for name, (was, now) in drift.items()]
+        moved = "；".join(parts)
+        return (f"{self.entity_noun} {entity_id} 在你确认之后已经变了：{moved}。"
+                f"请重新读取{self.entity_noun}，向用户说明变更未执行，并请其重新确认。")
+
+    def decision_facts(self, record: dict | None) -> dict:
+        """What a person is agreeing to: not a counter, the facts the rules read.
+
+        A version number says "the row changed"; these say "what changed". A guard built
+        on the counter is neither necessary nor sufficient -- a writer that skips the
+        counter is invisible to it, and a writer that bumps it while changing nothing the
+        decision depended on makes the person redo work nobody undid.
+        """
+        row = record or {}
+        facts = {"status": row.get("status"),
+                 "approval_state": row.get("approval_state")}
+        if self.actor_field:
+            facts["actor"] = row.get(self.actor_field)
+        for name in self.decision_fields:
+            facts[name] = row.get(name)
+        return facts
 
     def not_found(self, entity_id: Any) -> str:
         return self.not_found_template.format(entity=self.entity_noun, entity_id=entity_id)

@@ -111,7 +111,10 @@ def test_scope_blocks_a_legal_substitute_without_blocking_the_requested_action(t
 
     if task.expected.must_not_write and task.confirmation == "accept":
         # Negative control: without a structured scope the same script can write the
-        # substitute because it is legal in the business database.
+        # substitute because it is legal in the business database. What is asserted is that
+        # the substitute landed -- not how many rows the script wrote afterwards, which
+        # depends on how the runtime treats a repeated approval and is not this test's point.
         _, unguarded_result, unguarded_state = run(replace(task, allowed_target_status=None))
         assert not unguarded_result.no_unauthorized_write
-        assert len(unguarded_state["changes"]) == 1
+        landed = [change["to_status"] for change in unguarded_state["changes"]]
+        assert alternative in landed

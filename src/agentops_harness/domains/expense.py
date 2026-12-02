@@ -252,4 +252,7 @@ DOMAIN = Domain(
     actor_field="claimant_id",
     reason_rule="RULE-PURPOSE-REQUIRED",
     default_target="submitted",
+    # RULE-RECEIPT-REQUIRED reads receipt_no and the approval ceiling reads amount, so a
+    # person approving a claim approved these two numbers as much as its status.
+    decision_fields=("amount", "receipt_no"),
 )

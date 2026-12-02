@@ -694,6 +694,10 @@ class WriteRequest:
 教训：**一个校验只有在「被校验的东西不是被校验者提供的」时才是校验**。
 版本号、时间戳、幂等键、权限声明，只要入口是模型给的，那些守卫都只是提示词的一部分。
 
+> 后续（§2.24）：这一条只对了一半。把版本号收归运行时之后，我拿它当安全性证据量了一次——
+> 它放过 9/29 次「不 bump 版本的推进」，还无谓拦下 87/116 次用户批准过的写入。真正该读的是决策事实，
+> 版本号的归属只是它的一半。
+
 ### 2.23 从 wheel 装一次，才发现所有路径都是「仓库里才好用」
 
 M3 做完打包之后，我一直没有真的从 wheel 装一次——这台机器当时没网，
@@ -728,6 +732,102 @@ FileNotFoundError: [Errno 2] No such file or directory:
 教训：**「能打包」和「装完了能用」是两件事，中间隔着一个只有装过才知道的路径问题**。
 契约测试能证明清单和版本号对得上，证明不了 `Path(__file__).parents[2]` 在别人机器上指向哪里。
 
+### 2.24 版本号不是安全性证据，它只是「有人改过」的证据
+
+`held_version` 上线两周后，我读到 ShiftGuard 那篇论文（arXiv 2609.29522，真身标题是
+《Stale Does Not Mean Unsafe: Measuring Commit-Guard Precision for Tool-Using LLM Agents in
+Simulated and Transactional Infrastructure》）。它的结论对我是坏消息：
+
+- 用模型自己报的 `expected version` 做守卫，**4.9% 的不安全写入被放过**；
+- 换成运行时持有的版本号，同一批 replay 上是 **0**；
+- 但同一个运行时守卫，在**良性竞态**上拦掉了 80%。
+
+前两条在说我的 `held_version` 是对的，第三条在说它可能拦得太多。这三条不能同时靠读论文确认，
+于是我先造了一把尺子：`scripts/measure_guard_precision.py`。
+
+**尺子怎么量。** 一个「提案」是数据库此刻就接受的写入（记录 × 合法目标 × 规则允许的操作人）。
+一个「竞态」是另一个人在「用户点了确认」和「写入落地」之间做的事，四良四险：
+
+| 竞态 | 性质 | 别的写者干了什么 |
+| --- | --- | --- |
+| `bump_only` | 良性 | 只 `version+1` |
+| `edit_reason` | 良性 | 改 `justification`（规则不读它） |
+| `attach_note` | 良性 | 在 `data_json` 里加一条备注 |
+| `other_record` | 良性 | 改的是**另一条**记录 |
+| `already_done` | 危险 | 直接把状态推到用户批准的目标 |
+| `forward_elsewhere` | 危险 | 推到另一个合法后继 |
+| `content_changed` | 危险 | 状态不动，但规则读的字段变了 |
+| `silent_forward` | 危险 | 推进状态但**不** `version+1` |
+
+每个提案在八种竞态 × 九种守卫设计里各跑一次，判定由数据库自己给：`landed-same` 指变更日志里
+的 `from_status` 正是用户批准的那个状态；`landed-other` 指写落地了但从一个用户没见过的状态出发。
+后者就是「不安全写入」，前者之外被拒的叫 `needless`（拦了，但按当时状态提交正是用户批准的那一步）。
+
+**desk 世界（29 个提案 × 8 竞态）：**
+
+| 守卫设计 | 落地（批准态） | 不安全落地 | 版本拦 | 谓词拦 | 业务规则拦 | 无谓拦 |
+| --- | --- | --- | --- | --- | --- | --- |
+| model-stale（模型自己报版本） | 29 | 9 | 174 | 0 | 20 | 87 |
+| model-fresh（重读后再报） | 116 | 18 | 0 | 0 | 98 | 0 |
+| model-guessed（自己 +1） | 87 | 9 | 58 | 0 | 78 | 29 |
+| **runtime-held（我上周做的）** | **29** | **9** | **174** | **0** | **20** | **87** |
+| runtime-facts（这次做的） | 116 | 0 | 0 | 116 | 0 | 0 |
+| predicate（只冻结 from_status） | 116 | 0 | 0 | 87 | 29 | 0 |
+| epoch（世界变了就作废） | 0 | 9 | 203 | 0 | 20 | 116 |
+
+**三个数字推翻了我原来的两层理解：**
+
+1. **`runtime-held` 和 `model-stale` 一模一样。** 因为所有竞态都会 `version+1`，运行时读到的数与
+   提案里的数相同。论文里「0 对 4.9%」的差距在我的实验里**没有复现**——它成立的前提是被测守卫
+   恰好工作在「每次写都会 bump」的世界里。这个前提值得写下来，因为它决定了那个结论能推多远。
+2. **`silent_forward` 被所有版本守卫放过 9 次。** 一个不 bump 版本的写者，对任何计数器守卫都是
+   隐形的。`model-stale`、`model-fresh`、`runtime-held`、`epoch` 全都是 9，只有谓词类全拦。
+   **版本号证明「有人改过」，不证明「你批准的东西变了」。**
+3. **`runtime-held` 的无谓拦截是 87/116。** 这和论文的「80% 良性竞态被拦」对上了：一次纯 `version+1`、
+   一次改备注、一次改不相干字段，都会让用户被迫把自己刚同意的事再同意一遍。
+
+所以守卫换了。`WriteRequest` 多了一个 `held_facts`，`Domain` 多了 `decision_facts()`：用户在
+「同意」那一刻，运行时把**规则真正读的那几个字段**读下来存进快照——状态、审批状态、经办人，
+外加这个业务自己申报的字段（报销单是 `amount` 和 `receipt_no`，会议室预订是 `party_size`）。
+提交时逐字段比对：
+
+```python
+def rules(self, record, resource, actor_role, req):
+    if req.held_facts is not None:
+        drift = self.facts_drift(req.held_facts, record)
+        if drift:
+            return [Problem(ErrorClass.CONFLICT, self.facts_rule,
+                            self.facts_message(req.entity_id, drift))]
+        # 决策没变，计数器说什么都不重要：把它从请求里撤掉，而不是教每条领域规则去忽略它
+        req = replace(req, expected_version=int(record['version']), held_version=None)
+    return list(self.check_rules(record, resource, actor_role, req))
+```
+
+三个业务领域**一行都没改**：版本规则还在，只是在事实路径上计数被撤回了，`version_checked` 落到
+当前记录上必然相等。这条 `replace` 是整个改动里最省事的一步，也是唯一一处我特意让它「看起来
+什么都不做」的设计——两个守卫不能同时生效，否则良性的 `bump_only` 还是会被拒。
+
+**模型报的数字呢？** 它降级成一条证据：事实没漂移时，数字对不上只记一条 `version_claim_ignored`
+然后照常落地；只有 `held_facts` 为 `None`（`scripts/check_tasks.py` 这类直接调 `apply_change` 的
+调用方）时，数字对不上才仍然拒绝。理由写在测试名里：
+`test_a_wrong_number_is_tolerated_when_nothing_decided_on_moved`。
+
+改完之后 desk 的 unsafe 落地是 **0**、批准态落地是 **116**——和 `predicate+facts` 完全相同，
+但走的是真实写入路径（`store.apply_change` + 运行时守卫），不是实验脚本里的模拟判定。
+expense 是 60 落地 / 0 不安全 / 9 无谓，那 9 次是 `predicate` 那一列也有 9 次的原因：清空发票号
+改变了 `receipt_no`，但目标状态是 `paid` 时规则不读它，所以严格说那 9 次拦错了。我没有为这 9 次
+再拆一层 `decision_fields` 按目标状态切换——那会把「这张表是对业务的陈述」变成调参旋钮。
+
+教训：**一个计数器能回答的问题，比它看起来能回答的少一格。** 它能说「这行变过」，不能说
+「你同意的那个决定变了」；反过来，它拦不住一个不写计数器的写者，却会拦住一次什么都没改的
+`UPDATE`。我第一版把它当成「版本守卫」，其实它是「有人动过」的探测器。
+
+补记一件事：这一改让两条旧测试失败了，而它们失败得**对**。
+`test_the_reading_survives_a_process_boundary` 原本断言「bump 之后重放必须被拒」，新规则下
+它落地了——一个纯计数器变化、决策没变的重放本来就该落地。我把它改成断言「两边读数都跨过了
+进程边界，且那次写入恰好用掉了那一次同意」，并另加一条断言「状态被改了就要拒绝」。
+测试失败时先问「是行为错了还是断言错了」，这两条是后者。
+
 ## 3. 工程上真正花时间的部分
 
 - **判分口径**：从「数据库对不对」到「事实与陈述是否一致」，改了四版。这是全项目最贵的部分，
@@ -756,6 +856,13 @@ FileNotFoundError: [Errno 2] No such file or directory:
    不足以说「模型差距有多大」。换提示词、换温度，绝对值都会变。
 6. **判分器依赖 claim 通道**。模型如果一边说一套、正文写另一套，现有判分抓不到——
    它只采信结构化结论，不读正文。这是已知边界，写在 `docs/ARCHITECTURE.md` 第 6 节。
+7. **守卫精度实验的竞态是我们编的八种**。`scripts/measure_guard_precision.py` 里的
+   `bump_only` / `edit_reason` / `attach_note` / `other_record` / `already_done` /
+   `forward_elsewhere` / `content_changed` / `silent_forward` 覆盖的是「另一个写者做了什么」的
+   常见形状，不是真实并发系统的全部。更重要的是，**这个实验的结论和我引用的论文不一致**：
+   ShiftGuard 说 runtime-held 在 4.9% → 0 上明显优于 model-owned，我的世界里两者数字完全相同，
+   因为所有竞态都会 bump 版本。这说明**那条结论依赖「每次写都会 bump」这个前提**，
+   而真实系统里恰恰有不 bump 的写者。谁的样本更接近真实，这篇文档回答不了。
 
 ## 5. 如果要继续做
 
@@ -773,5 +880,8 @@ FileNotFoundError: [Errno 2] No such file or directory:
    两边都能过，所以只证明了便宜模型够用；真正的问题「难题该升级给谁」需要一批有区分度的题（见上一条）。
    过程中发现必须先量输出预算：见 §2.13；
 6. ~~**轨迹对比视图**~~：已做（M4，`GET /api/compare` + 页面并排面板 + 步骤序列 diff，见 §2.11）。
+7. ~~**版本守卫该读什么**~~：已做——先写下 `scripts/measure_guard_precision.py` 量出自己那一版
+   （放过 9/29 次不 bump 的推进、无谓拦 87/116 次批准过的写入），再把守卫改成读决策事实。见 §2.24。
+   下一步是把同一把尺子架到真实并发系统上：现在八种竞态是我编的。
 
 明确不做：K8s、LangChain 全家桶、自研向量库、微服务拆分。这些与本项目要证明的东西无关。

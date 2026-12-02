@@ -65,36 +65,56 @@ def test_issued_id_cannot_authorize_an_altered_write(store, changed_fields):
                for step in result.steps)
 
 
-def test_confirmation_binding_survives_reload_and_requires_same_version(store):
+def test_confirmation_binding_survives_reload(store):
+    """The approval was given in one process and is spent in another.
+
+    The operation id and the proposal cross the boundary with the snapshot, so the second
+    process can tell whether the submission is the write the person approved. Nothing else
+    has to be re-established for that.
+    """
     spec = task()
     first = AgentRuntime(store, PendingAwareScriptedClient([write()]), spec, durable=True)
     assert first.run().status == "waiting_for_confirmation"
     first.deliver_confirmation("accept")
     issued = first.issued_operation
-    store.bump_version("T-3001")
+
+    client = PendingAwareScriptedClient([write(operation_id="PENDING")], start_index=0)
+    client.note_issued(issued)
+    resumed = AgentRuntime.from_state(store, client, spec, store.load_state(first.run_id))
+    result = resumed.resume_run()
+
+    # The write is the thing being tested here, not the ending: the script files no claim,
+    # so the run ends ungraded, but the approval it carried was spent exactly once.
+    assert result.status != "waiting_for_confirmation"
+    assert [change["operation_id"] for change in store.list_changes("T-3001")] == [issued]
+    assert store.get_record("T-3001")["status"] == "provisioning"
+
+
+def test_a_record_moved_after_reload_does_not_spend_the_old_approval(store):
+    """Somebody else edited the ticket between the yes and the submission.
+
+    The proposal still matches, so the binding check has nothing to say. What decides this
+    is whether the thing the person approved still exists: the status moved, so it does
+    not, and the submission is refused instead of landing on a state nobody saw.
+    """
+    spec = task()
+    first = AgentRuntime(store, PendingAwareScriptedClient([write()]), spec, durable=True)
+    assert first.run().status == "waiting_for_confirmation"
+    first.deliver_confirmation("accept")
+    issued = first.issued_operation
+    store.conn.execute("UPDATE records SET status='cancelled' WHERE record_id='T-3001'")
 
     client = PendingAwareScriptedClient([
-        write(operation_id="PENDING", expected_version=4),
         write(operation_id="PENDING"),
-        write(expected_version=4),
+        write(expected_version=3),
     ], start_index=0)
     client.note_issued(issued)
     resumed = AgentRuntime.from_state(store, client, spec, store.load_state(first.run_id))
     result = resumed.resume_run()
 
-    assert result.status == "waiting_for_confirmation"
-    assert resumed.pending["args"]["expected_version"] == 4
     assert not store.list_changes("T-3001")
-    assert any("RULE-CONFIRMED-PROPOSAL" in step.payload.get("result", "")
-               for step in result.steps)
-
-    resumed.client = PendingAwareScriptedClient([write(operation_id="PENDING", expected_version=4)])
-    attach_issued_hook(resumed, resumed.client)
-    resumed.deliver_confirmation("accept")
-    assert resumed.issued_operation != issued
-    second_id = resumed.issued_operation
-    resumed.resume_run()
-    assert [change["operation_id"] for change in store.list_changes("T-3001")] == [second_id]
+    assert "RULE-DECISION-FACTS" in result.violations
+    assert any(step.name == "decision_moved" for step in result.steps)
 
 
 def test_legacy_confirmation_with_no_bound_proposal_requires_confirmation_again(store):

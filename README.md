@@ -31,7 +31,7 @@
 | 正式集任务 | 30 条 = 20 开发题 + 10 留出题，9 类任务模板 |
 | 可达性自检 | `scripts/check_tasks.py`，不花 token 就能证明每题都可达、且恰好被它声明的规则拦住 |
 | 脚本化全量回放 | 8/8 通过（启动集，CI 门禁） |
-| 单元测试 | 138 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入、录制脱敏、发行名 / 许可证 / README 安装行 / 扩展指南的打包契约、pass^k 与未跑满的分母、运行时持有的版本号、从 wheel 装出来的路径解析） |
+| 单元测试 | 147 条通过（规则、规则一致性穷举、operation_id 守卫、负向对照、跨进程恢复、Web 接口与并排对比、轨迹 diff、录制回放、输出预算截断计数、运行预算的四道闸门与恢复一致性、报告生成——含路由报告、页面脚本转义与执行、脚本基线逐字节可复现、第二业务领域的隔离与切换、显式目标约束与确认参数绑定、快照写入的中途崩溃与并发审批、评测空跑与跳过样本的报告、仓库外 world 与 JSON 账本的接入、录制脱敏、发行名 / 许可证 / README 安装行 / 扩展指南的打包契约、pass^k 与未跑满的分母、运行时持有的版本号、从 wheel 装出来的路径解析） |
 | 第二个业务环境（报销单审批） | `src/agentops_harness/domains/expense.py` + `fixtures/tasks_expense.json`：11 道题、9 条自己的规则，同一个 `AgentRuntime` 与 `grader.py`（后者一行未改）跑通；`scripts/check_tasks.py fixtures/tasks_expense.json` 11/11 可达 |
 | 负向对照（naive 重试策略） | 0/2 通过，失败原因见 `docs/BASELINE-M1.md` |
 | 真实模型 | `deepseek-flash`，凭据在 `.env` |
@@ -46,7 +46,8 @@
 | Web 轨迹页（M4） | `scripts/serve_web.py`，每 2.5 秒轮询；等待追问 / 确认时页面接管；选中两条 run 可并排对比轨迹与数据库结果，并列出两条轨迹差在哪几步 |
 | 一键环境（M4） | `docker compose up --build`，轨迹数据挂在宿主机 `runs/web` |
 | 重复运行的稳定性（pass^k） | `--repeat k` 之后的报告同时给 `pass_at_1`、`pass^k`（k 次全过才算过）、`unstable_tasks` 与 `incomplete_tasks`；跑不满 k 次报「没测」而不是 0。实跑 deepseek-flash 24 题 × 3 次：`pass_at_1` 0.875、`pass^k` 0.875、`unstable_tasks` 为空——三次逐题一致，失败全在 T-03 且原因一字不差，说明那是稳定的错法而不是抖动，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.21 |
-| 版本守卫归属（ShiftGuard） | 版本号由运行时在用户确认那一刻读下并跨进程带走，写入规则读的是运行时的读数，不是模型报的数字；模型报的与运行时不符时按 `RULE-VERSION-MATCH` 拒绝并留 `stale_proposal` 轨迹。外部 replay 里「采信模型自报」放过 4.9% 的不安全写入，运行持有时为 0，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.22 |
+| 版本守卫归属（ShiftGuard） | 版本号由运行时在用户确认那一刻读下并跨进程带走，写入规则读的是运行时的读数，不是模型报的数字，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.22 |
+| 守卫究竟该读什么（`scripts/measure_guard_precision.py`） | 自己量了一遍：把版本号当守卫，desk 世界 29 个提案 × 8 种竞态里放过 9 次「不 bump 版本的推进」，同时无谓拦掉 87 次（用户批准的那一步其实还在）；`runtime-held` 与「模型自报」数字**完全相同**，论文里 0 对 4.9% 的差距在这套世界里不成立。改成读决策事实（`held_facts`）后不安全落地 0、批准态落地 116，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.24 |
 | 从 wheel 安装后（M3 补） | `pip install agentops-harness` 之后从仓库外跑 `agentops-harness eval` 能找到世界文件（`AGENTOPS_HOME` > 仓库根 > 当前目录；任务文件旁边优先），`--tasks` 指错时明确报路径并退出 2，见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.23 |
 | 公开 alpha 的默认值（M3） | 发行名 `agentops-harness` / 导入名 `agentops_harness`、`pyproject.toml` + MIT 许可证、录制默认脱敏（自由文本换成长度，工具参数原文保留）、轨迹页只监听本机（容器需显式 `--allow-public`），见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19、§2.20 |
 | CI 门禁 | `.github/workflows/ci.yml`：单测 + 可达性自检 + 确定性回放，不跑真实模型 |
@@ -301,6 +302,7 @@ MIT，见 [LICENSE](LICENSE)。
 - ~~M3 公开 alpha~~：已完成——改名 + `pyproject.toml` + MIT 许可证、录制默认脱敏、轨迹页默认只监听本机（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.19、§2.20）
 - ~~报告只给 pass@1~~：已修，`--repeat k` 同时报 `pass^k` 与不稳定的任务 id（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.21）
 - ~~版本号由模型自报~~：已修，确认时刻由运行时读下版本并跨进程持有（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.22）
+- ~~版本守卫只认计数器~~：已修，确认时刻同时读下决策事实（状态 / 审批状态 / 经办人 / 业务规则真正读的字段），提交时逐字段比对；模型报的数字不符只记账不再拒绝（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.24）
 - ~~打包只验证了清单~~：已修，真从 wheel 装进 venv、在仓库外跑通评测，路径解析改为三层查找（见 [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md) §2.23）
 - 下一步：把 alpha 真正发出去，并让第三个人用一次——现在所有「外部」实现都还是我写的
 - 后续实验（本版不做）：LangGraph 适配器、MCP 接入

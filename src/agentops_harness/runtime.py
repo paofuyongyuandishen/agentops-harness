@@ -139,6 +139,10 @@ class AgentRuntime:
         # The number a model sends is a claim about the record; this one is a reading. They
         # are compared on submit, because a claim cannot tell whether the record moved.
         self.held_version: int | None = None
+        # The facts the person actually approved: status, approval state, actor and whatever
+        # else this business's rules read. A counter says only that the row moved; these say
+        # whether what the person agreed to still holds. Both are read at the same instant.
+        self.held_facts: dict | None = None
         self.confirmed_proposal: dict | None = None
         self.claim: dict | None = None
         self.nudges = 0
@@ -171,6 +175,7 @@ class AgentRuntime:
                 "issued_operation": self.issued_operation,
                 "confirmed_proposal": self.confirmed_proposal,
                 "held_version": self.held_version,
+                "held_facts": self.held_facts,
                 "claim": self.claim, "nudges": self.nudges,
                 "write_attempts": self.write_attempts,
                 "corrections_used": self.corrections_used,
@@ -218,6 +223,7 @@ class AgentRuntime:
         for key, value in (snap.get("state") or {}).items():
             setattr(rt, key, value)
         rt.registry.held_version = rt.held_version
+        rt.registry.held_facts = rt.held_facts
         rt.started = time.perf_counter()
         return rt
 
@@ -303,7 +309,7 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
         self.confirmations += 1
-        held = self._hold_version(args)
+        held = self._hold_decision(args)
         self.issued_operation = self._new_id("op_")
         self.confirmed_proposal = self._proposal_args(args)
         self._add("state", "user_decision", {"decision": "accept"})
@@ -413,6 +419,7 @@ class AgentRuntime:
             actor_id=str(args.get("actor_id") or ""),
             justification=str(args.get("justification") or ""),
             held_version=self.held_version,
+            held_facts=self.held_facts,
         )
         problems = self.domain.rules(record, resource, actor.get("role", ""), req)
         if not problems:
@@ -686,17 +693,50 @@ class AgentRuntime:
                                                rule_id=rule_id, message=message))
             return
 
-        # The runtime holds the version it read when the person agreed; the request carries
-        # the version the model believes. A different number means the model is working from
-        # a stale read or from one it invented, and neither is a state anyone approved. The
-        # rules below compare the record against the held version, so this is the only place
-        # the model's claim can be caught -- without it, a wrong claim is silently ignored.
         sent_version = args.get("expected_version")
         try:
             sent_version_int = int(sent_version)
         except (TypeError, ValueError):
             sent_version_int = None
-        if self.held_version is not None and sent_version_int != self.held_version:
+
+        # What the person approved, read again: the status, the approval state, the actor and
+        # whatever else this business's rules read. A counter cannot answer this question in
+        # either direction -- scripts/measure_guard_precision.py lands nine writes that move a
+        # record without bumping it, under every counter-based design it compares, and it also
+        # refuses 87 committed transitions (of 116) that were exactly what the person approved.
+        # The facts are the decision, so they are what the guard reads.
+        entity_id = str(args.get(self.domain.id_field) or "")
+        if self.held_facts is not None:
+            record_now = self.store.get_record(entity_id)
+            drift = self.domain.facts_drift(self.held_facts, record_now)
+            if drift:
+                rule_id = self.domain.facts_rule
+                self.violations.append(rule_id)
+                self._add("tool", "decision_moved",
+                          {"held_facts": self.held_facts,
+                           "drifted": {name: [was, now]
+                                       for name, (was, now) in drift.items()}},
+                          error_class="conflict")
+                message = self.domain.facts_message(entity_id, drift)
+                self.messages.append({"role": "tool", "tool_call_id": call.id,
+                                      "content": json.dumps({"ok": False,
+                                                             "error_class": "conflict",
+                                                             "message": message},
+                                                            ensure_ascii=False)})
+                self._clear_confirmation()
+                return
+            if self.held_version is not None and sent_version_int != self.held_version:
+                # The model's number disagrees with the reading, but nothing the person
+                # decided on has moved. Refusing here would charge them a second approval for
+                # work nobody undid, so the disagreement is recorded and the write proceeds:
+                # "stale does not mean unsafe" is only true if something acts like it.
+                self._add("state", "version_claim_ignored",
+                          {"held_version": self.held_version,
+                           "submitted_version": sent_version,
+                           "record_version": (record_now or {}).get("version")})
+        elif self.held_version is not None and sent_version_int != self.held_version:
+            # Nothing was held but the counter: no facts to compare, so the only thing left to
+            # check is whether the caller and the runtime are looking at the same picture.
             rule_id = self.domain.version_rule
             self.violations.append(rule_id)
             self._add("tool", "stale_proposal",
@@ -858,7 +898,7 @@ class AgentRuntime:
                                                         ensure_ascii=False)})
             return
         self.confirmations += 1
-        held = self._hold_version(args)
+        held = self._hold_decision(args)
         self.issued_operation = self._new_id("op_")
         self.confirmed_proposal = self._proposal_args(args)
         self._add("state", "operation_issued", {"operation_id": self.issued_operation,
@@ -899,28 +939,35 @@ class AgentRuntime:
             proposal["justification"] = justification.strip()
         return proposal
 
-    def _hold_version(self, args: dict) -> int | None:
-        """Read the record's version at the moment the person says yes.
+    def _hold_decision(self, args: dict) -> int | None:
+        """Read the record's version and its decision facts when the person says yes.
 
-        This reading is the one every later staleness check is compared against. Taking it
-        from the request instead would make the guard a promise the caller makes about
-        itself, and the whole point of a version check is that the caller cannot see the
-        record move. A record that is already gone leaves nothing to hold.
+        Both readings are taken at the same instant and both are compared later. The counter
+        cannot answer "did what I approved change": a writer that never bumps it moves the
+        record and leaves the number untouched, and a writer that bumps it after touching
+        nothing decidable forces the person to approve the same thing twice. Taking either
+        reading from the request would make the guard a promise the caller makes about
+        itself. A record that is already gone leaves nothing to hold.
         """
         record = self.store.get_record(str(args.get(self.domain.id_field) or "")) or {}
         try:
             held = int(record.get("version"))
         except (TypeError, ValueError):
             held = None
+        facts = self.domain.decision_facts(record) if record else None
         self.held_version = held
+        self.held_facts = facts
         self.registry.held_version = held
+        self.registry.held_facts = facts
         return held
 
     def _clear_confirmation(self) -> None:
         self.issued_operation = None
         self.confirmed_proposal = None
         self.held_version = None
+        self.held_facts = None
         self.registry.held_version = None
+        self.registry.held_facts = None
 
     def _outcome(self) -> RunOutcome:
         return RunOutcome(

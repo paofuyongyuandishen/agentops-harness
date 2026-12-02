@@ -516,7 +516,7 @@ def pass_hat_k(runs: list[bool], k: int) -> float | None:
 只跑了一次的任务也会进 `incomplete_tasks`，不会从分母里消失。`run_eval.py` 的汇总循环里，
 `attempts[group][task_id]` 的列表是**先取再判断**有没有真的跑过——这和 §11 的可达性自检是同一条规矩：分母不能悄悄变小。
 
-### 版本号由运行时持有
+### 版本号由运行时持有，但版本号不是安全性证据
 
 `WriteRequest` 把版本从「调用方的陈述」拆成「陈述 + 运行时的读数」：
 
@@ -529,18 +529,41 @@ def version_checked(self) -> int:
     return self.expected_version if self.held_version is None else self.held_version
 ```
 
+### 版本号由运行时持有，但版本号不是安全性证据
+
+`WriteRequest` 把版本从「调用方的陈述」拆成「陈述 + 运行时的读数」，`scripts/measure_guard_precision.py`
+又证明了这条读数**不够**：一个不 bump 计数器的写者对所有计数器守卫都是隐形的，而一次纯 bump 又会
+让用户重批一件没变的事。所以真正的守卫读的是**决策事实**，版本号的归属只是它的一半。
+
+```python
+expected_version: int              # what the caller says it saw
+held_version: int | None = None    # what the runtime read when the person agreed
+held_facts: dict | None = None     # the fields the rules actually read, at that same instant
+
+@property
+def version_checked(self) -> int:
+    return self.expected_version if self.held_version is None else self.held_version
+```
+
 | 时刻 | 谁在读 | 存在哪里 |
 | --- | --- | --- |
-| 用户点「提交」 | 运行时 `_hold_version(args)` 读一次记录 | `held_version`，随 `export_state()` 进快照 |
-| 进程重启 | `from_state()` 恢复 | 同一份快照，`registry.held_version` 同步 |
-| 提交写入 | 规则读 `req.version_checked` | 运行时的读数，不是模型报的数 |
-| 提交的数字与读数不符 | `RULE-VERSION-MATCH` + `stale_proposal` 轨迹 | 拒绝，并要求重新确认 |
-| 写入结束 | `_clear_confirmation()` | 清空——一次批准只覆盖一个版本 |
+| 用户点「提交」 | 运行时 `_hold_decision(args)` 读一次记录 | `held_version` + `held_facts`，随 `export_state()` 进快照 |
+| 进程重启 | `from_state()` 恢复 | 同一份快照，`registry.held_version` / `registry.held_facts` 同步 |
+| 提交写入 | `Domain.rules()` 先比 `held_facts`，有漂移即 `RULE-DECISION-FACTS` | 决策事实，不是计数器 |
+| 事实没漂移、模型报的数字不符 | 记 `version_claim_ignored`，照常落地 | 「stale ≠ unsafe」得有人照着做 |
+| 事实没漂移、版本规则仍看计数 | `replace(req, expected_version=当前, held_version=None)` | 两个守卫不同时生效，否则良性 bump 会被拒 |
+| 只持有计数器（无 facts） | 数字不符即 `RULE-VERSION-MATCH` + `stale_proposal` | 直接调 `apply_change` 的调用方走这条 |
+| 写入结束 | `_clear_confirmation()` | 清空——一次批准只覆盖一个决定 |
 
 守卫的**位置**也是设计的一部分：它在 `RULE-CONFIRMED-PROPOSAL` 之后、信息门之前。
-先答「这是不是人批准的那个提案」，再答「这个提案过时了没有」，报错才对得上调用方做错了什么。
-`held_version is None` 时退回旧语义，让 `scripts/check_tasks.py` 这类直接调 `apply_change` 的工具继续工作。
-工单、报销单、预订三个领域的版本规则都改读 `version_checked`；仓库外的 world 同理——它拿到的是 `WriteRequest`，不是模型的参数。
+先答「这是不是人批准的那个提案」，再答「这个提案还成不成立」，报错才对得上调用方做错了什么。
+工单、报销单、预订三个领域都改读 `version_checked`；仓库外的 world 同理——它拿到的是 `WriteRequest`，不是模型的参数。
+
+**`decision_fields` 是一句业务陈述，不是调参旋钮。** 三个领域各自申报规则真正读的字段：
+报销单是 `("amount", "receipt_no")`（`RULE-RECEIPT-REQUIRED` 与审批额度都读它们），
+会议室预订是 `("party_size",)`（`RULE-ROOM-CAPACITY`），工单是空——它的规则只读状态、审批状态、
+申请人和 app，三项结构事实已经覆盖。多写一个没有规则读的字段只会让守卫更常拒绝、绝不会更松，
+所以这张表写错了会立刻在 `needless` 那一列上暴露（见 `measure_guard_precision.py` 的 expense 世界，9 次）。
 
 
 

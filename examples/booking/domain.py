@@ -205,4 +205,7 @@ DOMAIN = Domain(
     actor_field="requester_id",
     reason_rule="RULE-PURPOSE-REQUIRED",
     default_target="confirmed",
+    # RULE-ROOM-CAPACITY compares this number with the room, so a party size edited
+    # after approval changes what the person agreed to even if nobody moved the status.
+    decision_fields=("party_size",),
 )
