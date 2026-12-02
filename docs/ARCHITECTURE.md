@@ -35,8 +35,9 @@ running ──┬─► waiting_for_input ─────────► running
 ```
 
 状态不是装饰。每个状态迁移都写一条 `steps` 记录，回放时按 `step_index` 重演即可。
-预算有三道闸门：`max_steps`（默认 16 次模型调用）、`max_tool_calls`（默认 12）、`max_wall_seconds`（默认 180）。
-任意一道耗尽都以 `failed` 收场，并把当前状态与原因写进 trace —— 这比「卡死」有价值。
+预算有四道闸门：`max_steps`（默认 16 次模型调用）、`max_tool_calls`（默认 12）、`max_tokens`（默认 120000，输入+输出之和）、`max_wall_seconds`（默认 180，跨进程累计）。
+任意一道耗尽都以 `failed` 收场，并把**是哪一道**写进 trace 的 `budget_exhausted` 步骤（`reason` = `max_steps` / `max_tokens` / `max_wall_seconds`）——这比「卡死」有价值，也比「反正失败了」有价值。
+一次回复买到的内容照样收下：记完这笔账发现额度用尽时，运行时不再分派这次回复要求的工具调用，但保留它说的话（见 §9）。
 
 ## 3. 写入路径（唯一一条）
 
@@ -204,6 +205,9 @@ PYTHONIOENCODING=utf-8 python scripts/make_report.py     # 重算 docs/BASELINE-
 
 关键设计：
 
+- **预算与计数属于 run，不属于进程。** `runs.config_json` 里的预算、`state_json.wall_used_ms` 里的已花墙钟、
+  `truncated_calls` 这类计数，恢复时都从数据库读回来（`Budget.from_dict`）。否则「恢复」会悄悄变成
+  「同一个 run id 下的另一次 run」，上限与统计只剩装饰作用。
 - **写前持久化。** assistant 的 tool_calls 一落进 messages 就立刻 `_persist()`，所以"死在写入中途"的进程会留下"哪次调用在飞"的痕迹；故障计数器（`write_attempts`）也在崩溃前落盘，否则恢复进程会把同一个注入故障再撞一次。
 - **悬空调用必须补齐。** 进程死在调用进行中时，assistant 消息里有调用、却没有对应的 tool 回复；这种对话喂回模型是非法的。`_fill_dangling()` 补的是**事实**而不是一句"未知"：
   - 有已提交的 operation 记录 → 补 `recovered_after_resume` + 真实结果；

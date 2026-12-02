@@ -393,6 +393,10 @@ class Store:
             "state": json.loads(d["state_json"] or "{}"),
             "pending": json.loads(d["pending_json"]) if d["pending_json"] else None,
             "answer": d["answer"],
+            # What the run was started with. A new process has to hold the run to the budget
+            # it was given, and to know the model it was talking to, or "resume" quietly
+            # becomes a different run under the same id.
+            "config": json.loads(d["config_json"] or "{}"),
         }
 
     def list_runs(self, status: str | None = None) -> list[dict]:

@@ -141,6 +141,9 @@ class AgentRuntime:
         self.write_attempts = 0
         self.corrections_used = 0
         self.fault_calls: dict[str, int] = {}
+        # Wall clock the run has actually spent running, carried across process boundaries.
+        # A resumed run does not get a fresh ceiling just because it got a fresh interpreter.
+        self.wall_used_ms = 0
         self.started = time.perf_counter()
 
     def _new_id(self, prefix: str) -> str:
@@ -158,6 +161,9 @@ class AgentRuntime:
         return {"llm_calls": self.llm_calls, "tool_calls": self.tool_calls,
                 "confirmations": self.confirmations, "clarifications": self.clarifications,
                 "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
+                # A count that vanishes on resume makes a report say the run wasted nothing.
+                "truncated_calls": self.truncated_calls,
+                "wall_used_ms": self.wall_used_ms,
                 "issued_operation": self.issued_operation,
                 "confirmed_proposal": self.confirmed_proposal,
                 "claim": self.claim, "nudges": self.nudges,
@@ -165,7 +171,13 @@ class AgentRuntime:
                 "corrections_used": self.corrections_used,
                 "fault_calls": self.fault_calls, "violations": self.violations}
 
+    def _bank_wall_time(self) -> None:
+        now = time.perf_counter()
+        self.wall_used_ms += int((now - self.started) * 1000)
+        self.started = now
+
     def _persist(self) -> None:
+        self._bank_wall_time()
         self.store.save_run(self.run_id, self.group, self.task.task_id, self.status,
                             self.messages, [s.as_row() for s in self.steps])
         self.store.save_state(self.run_id, status=self.status, state=self.export_state(),
@@ -176,7 +188,11 @@ class AgentRuntime:
     def from_state(cls, store: Store, client: ModelClient, task: TaskSpec,
                    snap: dict) -> "AgentRuntime":
         """Rebuild a runtime in a brand new process from what the database kept."""
-        rt = cls(store, client, task, group=snap["group"], run_id=snap["run_id"], durable=True)
+        # The budget is read back from the run, not defaulted: whatever ceiling the first
+        # process started under is the ceiling this one has to hold the run to.
+        budget = Budget.from_dict((snap.get("config") or {}).get("budget"))
+        rt = cls(store, client, task, group=snap["group"], run_id=snap["run_id"],
+                 budget=budget, durable=True)
         rt.messages = list(snap["messages"])
         rt.steps = [TraceStep(index=int(s["step_index"]), kind=s["kind"], name=s.get("name"),
                               payload=s.get("payload") or {},
@@ -409,17 +425,45 @@ class AgentRuntime:
         self._persist()
         return self._outcome()
 
+    def _spent_tokens(self) -> int:
+        return self.tokens_in + self.tokens_out
+
+    def _elapsed_seconds(self) -> float:
+        return self.wall_used_ms / 1000 + (time.perf_counter() - self.started)
+
+    def _check_budget(self) -> bool:
+        """Stop before spending more, and name the ceiling that stopped the run.
+
+        Steps and tool calls were checked here from the start; tokens never were, so a run
+        with a 1,000-token allowance happily made fifty model calls and reported "steps
+        exhausted" -- a true sentence about the wrong ceiling, which is worse than no sentence.
+        """
+        if self.llm_calls >= self.budget.max_steps:
+            self._add("state", "budget_exhausted", {"reason": "max_steps",
+                                                    "max_steps": self.budget.max_steps})
+            self.status = "failed"
+            self.answer = self.answer or "步数预算耗尽，未能完成。"
+            return False
+        if self._spent_tokens() >= self.budget.max_tokens:
+            self._add("state", "budget_exhausted", {"reason": "max_tokens",
+                                                    "max_tokens": self.budget.max_tokens,
+                                                    "tokens_used": self._spent_tokens()})
+            self.status = "failed"
+            self.answer = self.answer or (f"token 预算耗尽（已用 {self._spent_tokens()}，"
+                                          f"上限 {self.budget.max_tokens}），未能完成。")
+            return False
+        if self._elapsed_seconds() > self.budget.max_wall_seconds:
+            self._add("state", "budget_exhausted", {"reason": "max_wall_seconds",
+                                                    "max_wall_seconds":
+                                                        self.budget.max_wall_seconds})
+            self.status = "failed"
+            self.answer = self.answer or "时间预算耗尽。"
+            return False
+        return True
+
     def _loop_body(self) -> None:
         while self.status == "running":
-            if self.llm_calls >= self.budget.max_steps:
-                self._add("state", "budget_exhausted", {"reason": "max_steps",
-                                                        "max_steps": self.budget.max_steps})
-                self.status = "failed"
-                self.answer = self.answer or "步数预算耗尽，未能完成。"
-                break
-            if time.perf_counter() - self.started > self.budget.max_wall_seconds:
-                self.status = "failed"
-                self.answer = self.answer or "时间预算耗尽。"
+            if not self._check_budget():
                 break
             self._persist()
             resp = self.client.complete(self.messages, self.registry.schemas())
@@ -446,6 +490,11 @@ class AgentRuntime:
             self.status = "failed"
             self.answer = f"模型调用失败：{resp.error}"
             return
+        # The reply just accounted for can itself be the last thing the allowance affords. A
+        # reply that finished the run (filed the claim, took the decision) still finishes it:
+        # the tokens are already spent, and failing a conclusion that was already reached
+        # would only throw away what the run paid for.
+        budget_stop = not self._check_budget()
 
         if not resp.tool_calls:
             text = (resp.content or "").strip()
@@ -468,6 +517,10 @@ class AgentRuntime:
             self.messages.append({"role": "user", "content": self.domain.claim_nudge})
             return
 
+        if budget_stop and self.status == "running":
+            # Do not dispatch: the answer was paid for, the actions it asks for were not.
+            self.messages.append(_assistant_message(resp, resp.content))
+            return
         self.messages.append(_assistant_message(
             resp, resp.content,
             tool_calls=[{"id": c.id, "type": "function",
@@ -809,5 +862,5 @@ class AgentRuntime:
             truncated_calls=self.truncated_calls,
             confirmations=self.confirmations, clarifications=self.clarifications,
             violations=sorted(set(self.violations)),
-            duration_ms=int((time.perf_counter() - self.started) * 1000),
+            duration_ms=int(self._elapsed_seconds() * 1000),
             claim=self.claim)

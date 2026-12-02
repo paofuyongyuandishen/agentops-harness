@@ -64,6 +64,23 @@ class Budget:
             "max_tokens": self.max_tokens,
         }
 
+    @classmethod
+    def from_dict(cls, data: dict | None) -> "Budget":
+        """The budget a run was started with, not the one this process would default to.
+
+        A resumed run is the same run. If the first process started it under a 1,000-token
+        ceiling, the second process has to hold it to 1,000 tokens too -- otherwise the
+        ceiling was decoration, and the two halves of one run were two experiments.
+        """
+        saved = data or {}
+        base = cls()
+        return cls(
+            max_steps=int(saved.get("max_steps", base.max_steps)),
+            max_tool_calls=int(saved.get("max_tool_calls", base.max_tool_calls)),
+            max_wall_seconds=float(saved.get("max_wall_seconds", base.max_wall_seconds)),
+            max_tokens=int(saved.get("max_tokens", base.max_tokens)),
+        )
+
 
 @dataclass
 class Settings:
